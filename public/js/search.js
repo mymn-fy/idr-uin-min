@@ -12,7 +12,6 @@ const paginationDiv = document.getElementById('pagination');
 const prevPageBtn = document.getElementById('prevPage');
 const nextPageBtn = document.getElementById('nextPage');
 const pageNumbersDiv = document.getElementById('pageNumbers');
-const syncBtn = document.getElementById('syncBtn');
 const sidebar = document.getElementById('sidebar');
 const sidebarToggle = document.getElementById('sidebarToggle');
 const mobileMenuBtn = document.getElementById('mobileMenuBtn');
@@ -513,42 +512,6 @@ sidebarToggle.addEventListener('click', () => {
 mobileMenuBtn.addEventListener('click', toggleSidebar);
 sidebarOverlay.addEventListener('click', closeMobileSidebar);
 themeToggle.addEventListener('click', toggleTheme);
-
-window.addEventListener('resize', () => {
-  if (window.innerWidth > 768) {
-    closeMobileSidebar();
-  }
-});
-
-// Sync button
-syncBtn.addEventListener('click', async () => {
-  syncBtn.disabled = true;
-  syncBtn.classList.add('spinning');
-  const textSpan = syncBtn.querySelector('.nav-text');
-  const originalText = textSpan ? textSpan.textContent : 'Sinkronisasi Data';
-  if (textSpan) textSpan.textContent = 'Menarik data...';
-
-  try {
-    const response = await fetch('/api/cron/crawl');
-    const data = await response.json();
-
-    if (data.success) {
-      const inserted = data.database?.inserted || 0;
-      const duplicates = data.database?.duplicates || 0;
-      showToast(`Selesai! ${inserted} data baru, ${duplicates} duplikat dilewati.`, 'success');
-      await loadStatistics();
-      search();
-    } else {
-      showToast('Gagal menarik data.', 'error');
-    }
-  } catch (e) {
-    showToast('Terjadi kesalahan koneksi.', 'error');
-  } finally {
-    syncBtn.disabled = false;
-    syncBtn.classList.remove('spinning');
-    if (textSpan) textSpan.textContent = originalText;
-  }
-});
 
 // ========================================
 // Search
