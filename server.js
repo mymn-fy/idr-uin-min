@@ -1,11 +1,12 @@
-require('dotenv').config({ override: true });
+require('dotenv').config();
 const dns = require('dns');
-// Paksa Node.js menggunakan IPv4 agar terhindar dari blokir/timeout ISP lokal
 dns.setDefaultResultOrder('ipv4first');
+
 const express = require('express');
 const path = require('path');
 const { scrapePage, scrapeMultiple, crawlWebsite } = require('./scraper');
 const db_module = require('./database');
+
 const app = express();
 const PORT = process.env.PORT || 3000;
 
@@ -16,23 +17,32 @@ app.use(express.json());
 // Database setup
 const db = db_module.initConnection();
 
-// Initialize database on startup
-setTimeout(async () => {
-  await db_module.initDatabase(db);
-  
-  // Insert sample data jika database kosong
-  const stats = await db_module.getStatistics(db);
-  if (stats.total === 0) {
-    await db_module.insertSampleData(db);
+// ==========================================
+// KEAMANAN: Validasi Secret & Domain UIN
+// ==========================================
+const requireSecret = (req, res, next) => {
+  const secret = process.env.CRON_SECRET;
+  if (!secret || req.headers.authorization !== `Bearer ${secret}`) {
+    return res.status(401).json({ error: 'Unauthorized: Secret tidak valid' });
   }
+  next();
+};
 
-  // Catatan Migrasi Vercel:
-  // Background process (setInterval) dihapus karena lingkungan Vercel Serverless
-  // akan membunuh proses ini secara otomatis. Sebagai gantinya, 
-  // siapkan "Vercel Cron Jobs" yang memanggil endpoint API /api/crawl secara berkala.
-}, 500);
+function isUinUrl(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    return (
+      (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+      parsed.hostname === 'idr.uin-antasari.ac.id'
+    );
+  } catch {
+    return false;
+  }
+}
 
-// Routes
+// ==========================================
+// ROUTES
+// ==========================================
 app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
@@ -41,18 +51,15 @@ app.get('/', (req, res) => {
 app.get('/search', async (req, res) => {
   try {
     const query = req.query.q || '';
-    // Mendukung parameter 'type' sesuai permintaan, fallback ke 'category' untuk kompatibilitas
     const type = req.query.type || req.query.category || 'all'; 
     const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 10;
-    const sort = req.query.sort || 'newest'; // Ambil parameter sort, default 'newest'
+    const limit = Math.min(parseInt(req.query.limit) || 10, 50);
+    const sort = req.query.sort || 'newest';
     
-    // 2. Validasi pagination
     if (page < 1 || limit < 1) {
       return res.status(400).json({ error: 'Parameter page dan limit harus bernilai positif' });
     }
     
-    // 3. Panggil fungsi FTS5 dengan parameter lengkap (filter, pagination)
     const searchData = await db_module.searchDocumentsWithFTS(db, query, type, page, limit, sort);
     
     res.json({
@@ -60,7 +67,7 @@ app.get('/search', async (req, res) => {
       total: searchData.total,
       page: searchData.page,
       totalPages: searchData.totalPages,
-      count: searchData.results.length // Dipertahankan agar UI lama (search.js) tetap jalan
+      count: searchData.results.length
     });
   } catch (error) {
     console.error('Search error:', error);
@@ -68,44 +75,37 @@ app.get('/search', async (req, res) => {
   }
 });
 
-// Scraping endpoint - single URL
-app.post('/api/scrape', async (req, res) => {
+// Scraping endpoint - single URL (DILINDUNGI)
+app.post('/api/scrape', requireSecret, async (req, res) => {
   try {
     const { url } = req.body;
 
-    if (!url) {
-      return res.status(400).json({ error: 'URL diperlukan' });
+    if (!url || !isUinUrl(url)) {
+      return res.status(400).json({ error: 'URL tidak valid atau bukan domain idr.uin-antasari.ac.id' });
     }
 
-    // Scrape halaman
     const results = await scrapePage(url);
 
-    // Jika ada error
     if (results.error) {
-      return res.status(400).json({
-        error: results.message,
-        url: results.url
-      });
+      return res.status(400).json({ error: 'Gagal melakukan scraping halaman' });
     }
 
-    // Simpan hasil ke database dengan duplicate checking
     const insertResults = await db_module.insertDocuments(db, results);
 
     res.json({
       success: true,
       url: url,
-      items: results,
       itemsFound: results.length,
       database: insertResults
     });
   } catch (error) {
     console.error('Scraping error:', error);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan internal saat scraping' });
   }
 });
 
-// Scraping endpoint - multiple URLs
-app.post('/api/scrape-multiple', async (req, res) => {
+// Scraping endpoint - multiple URLs (DILINDUNGI)
+app.post('/api/scrape-multiple', requireSecret, async (req, res) => {
   try {
     const { urls, delay } = req.body;
 
@@ -113,38 +113,37 @@ app.post('/api/scrape-multiple', async (req, res) => {
       return res.status(400).json({ error: 'URLs array diperlukan' });
     }
 
-    // Scrape multiple pages
-    const results = await scrapeMultiple(urls, delay || 1000);
+    const invalidUrl = urls.find(u => !isUinUrl(u));
+    if (invalidUrl) {
+      return res.status(400).json({ error: `URL ditolak (bukan domain kampus): ${invalidUrl}` });
+    }
 
-    // Simpan hasil ke database dengan duplicate checking
+    const results = await scrapeMultiple(urls, delay || 1000);
     const insertResults = await db_module.insertDocuments(db, results);
 
     res.json({
       success: true,
       urls: urls,
-      items: results,
       itemsFound: results.length,
       database: insertResults
     });
   } catch (error) {
     console.error('Multiple scraping error:', error);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan internal saat scraping' });
   }
 });
 
-// Crawling endpoint - penelusuran otomatis dan penyimpanan ke database
-app.post('/api/crawl', async (req, res) => {
+// Crawling endpoint (DILINDUNGI)
+app.post('/api/crawl', requireSecret, async (req, res) => {
   try {
     const { url, maxPages, delay } = req.body;
 
-    if (!url) {
-      return res.status(400).json({ error: 'URL awal diperlukan' });
+    if (!url || !isUinUrl(url)) {
+      return res.status(400).json({ error: 'URL awal tidak valid atau bukan domain idr.uin-antasari.ac.id' });
     }
 
-    // Jalankan crawling dengan maksimal halaman 20 (atau sesuai limit opsional pengguna)
-    const crawlResults = await crawlWebsite(url, maxPages || 20, delay || 1000);
-
-    // Simpan otomatis ke database dengan validasi duplikasi bawaan
+    const safeMaxPages = Math.min(parseInt(maxPages) || 20, 50);
+    const crawlResults = await crawlWebsite(url, safeMaxPages, delay || 1000);
     const insertResults = await db_module.insertDocuments(db, crawlResults);
 
     res.json({
@@ -153,50 +152,57 @@ app.post('/api/crawl', async (req, res) => {
       itemsFound: crawlResults.length,
       database: {
         ...insertResults,
-        searchReady: true // Menandakan data sudah bisa langsung dicari
+        searchReady: true
       }
     });
   } catch (error) {
     console.error('Crawl error:', error);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan internal saat crawling' });
   }
 });
 
-// Vercel Cron Job Endpoint (Berjalan otomatis)
-app.get('/api/cron/crawl', async (req, res) => {
+// Vercel Cron Job Endpoint (DILINDUNGI & TIPE OTOMATIS)
+app.get('/api/cron/crawl', requireSecret, async (req, res) => {
   try {
-    // Catatan Vercel: Limit eksekusi Hobby tier adalah 10 detik!
-    
     const targets = [
-      'https://idr.uin-antasari.ac.id/view/doctype/thesis.html',
-      'https://idr.uin-antasari.ac.id/view/doctype/skripsi.html',
-      'https://idr.uin-antasari.ac.id/view/doctype/article.html',
-      'https://idr.uin-antasari.ac.id/view/doctype/monograph.html',
-      'https://idr.uin-antasari.ac.id/view/doctype/laporan=5Fpenelitian.html',
-      'https://idr.uin-antasari.ac.id/view/doctype/conference=5Fitem.html',
-      'https://idr.uin-antasari.ac.id/view/doctype/disertasi.html',
-      'https://idr.uin-antasari.ac.id/view/doctype/book.html',
-      'https://idr.uin-antasari.ac.id/view/doctype/other.html'
+      { url: 'https://idr.uin-antasari.ac.id/view/doctype/thesis.html', type: 'Tesis' },
+      { url: 'https://idr.uin-antasari.ac.id/view/doctype/skripsi.html', type: 'Skripsi' },
+      { url: 'https://idr.uin-antasari.ac.id/view/doctype/article.html', type: 'Artikel' },
+      { url: 'https://idr.uin-antasari.ac.id/view/doctype/monograph.html', type: 'Monografi' },
+      { url: 'https://idr.uin-antasari.ac.id/view/doctype/laporan=5Fpenelitian.html', type: 'Laporan Penelitian' },
+      { url: 'https://idr.uin-antasari.ac.id/view/doctype/conference=5Fitem.html', type: 'Konferensi' },
+      { url: 'https://idr.uin-antasari.ac.id/view/doctype/disertasi.html', type: 'Disertasi' },
+      { url: 'https://idr.uin-antasari.ac.id/view/doctype/book.html', type: 'Buku' },
+      { url: 'https://idr.uin-antasari.ac.id/view/doctype/other.html', type: 'Lainnya' },
     ];
     
     console.log(`⏳ Menjalankan Vercel Cron Job untuk ${targets.length} kategori utama...`);
     
-    // Gunakan scrapeMultiple (Sniper) sebagai ganti crawlWebsite (Laba-laba) agar tidak nyasar
-    const crawlResults = await scrapeMultiple(targets, 0);
+    const crawlResults = [];
+    for (const t of targets) {
+      const items = await scrapePage(t.url);
+      if (!items.error && Array.isArray(items)) {
+        // Tempelkan tipe dokumen sesuai URL sumbernya!
+        crawlResults.push(...items.map((item) => ({ ...item, type: t.type })));
+      } else {
+        console.warn(`⚠️ Gagal scrape kategori ${t.type} (${t.url}):`, items.message || 'Unknown error');
+      }
+    }
+
     const insertResults = await db_module.insertDocuments(db, crawlResults);
     
-    console.log(`✅ Cron Selesai: ${insertResults.inserted} tersimpan.`);
+    console.log(`✅ Cron Selesai: ${insertResults.inserted} baru, ${insertResults.updated} diperbarui, ${insertResults.duplicates} duplikat.`);
     res.json({ success: true, database: insertResults });
   } catch (error) {
     console.error('Cron error:', error);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan saat menjalankan cron' });
   }
 });
 
 // Get scraped data endpoint
 app.get('/api/scraped-data', async (req, res) => {
   try {
-    const limit = req.query.limit ? parseInt(req.query.limit) : 100;
+    const limit = Math.min(parseInt(req.query.limit) || 100, 200);
     const data = await db_module.getAllDocuments(db, limit);
     const stats = await db_module.getStatistics(db);
 
@@ -255,5 +261,4 @@ process.on('SIGINT', () => {
   });
 });
 
-// Export untuk Vercel Serverless
 module.exports = app;

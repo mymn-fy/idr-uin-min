@@ -1,16 +1,9 @@
 const { Pool } = require('pg');
 
 /**
- * Database Module - Manajemen SQLite untuk Search Engine
- * 
- * Menyediakan fungsi untuk:
- * - Inisialisasi database dan tabel
- * - Insert data dengan duplicate detection
- * - Query data
- * - Update dan delete
+ * Database Module - Manajemen PostgreSQL (Supabase) untuk Search Engine
  */
 
-// Promisify database operations
 function promisifyDb(db) {
   return {
     run: async (sql, params = []) => {
@@ -34,11 +27,12 @@ function promisifyDb(db) {
   };
 }
 
-// Initialize database connection
+// Initialize database connection (max: 1 penting untuk Vercel Serverless)
 function initConnection() {
   const pool = new Pool({
     connectionString: process.env.DATABASE_URL,
-    ssl: { rejectUnauthorized: false }
+    ssl: { rejectUnauthorized: false },
+    max: 1
   });
   console.log('✓ Supabase PostgreSQL connected');
   return pool;
@@ -49,7 +43,6 @@ async function initDatabase(db) {
   const asyncDb = promisifyDb(db);
   
   try {
-    // Create documents table dengan schema baru
     await asyncDb.run(`
       CREATE TABLE IF NOT EXISTS documents (
         id SERIAL PRIMARY KEY,
@@ -65,69 +58,12 @@ async function initDatabase(db) {
       )
     `, []);
     
-    console.log('✓ Table "documents" created or already exists');
-    
-    // Create index pada link untuk query lebih cepat
-    await asyncDb.run(`
-      CREATE INDEX IF NOT EXISTS idx_documents_link ON documents(link)
-    `, []);
-    
-    console.log('✓ Index created or already exists');
-    
-    // Catatan: FTS5 dihapus karena merupakan fitur eksklusif SQLite.
-    // Pencarian akan dialihkan ke mode fallback secara otomatis.
-    
-    // Coba tambahkan kolom 'category' jika belum ada (untuk migrasi database lama)
-    try {
-      await asyncDb.run('ALTER TABLE documents ADD COLUMN category TEXT');
-      console.log('✓ Column "category" added for migration.');
-    } catch (error) {
-      // Abaikan error jika kolom sudah ada (SQLite: duplicate column name, PostgreSQL: already exists)
-      if (!error.message.includes('duplicate column name') && !error.message.includes('already exists')) {
-        console.error('Migration error:', error);
-      }
-    }
+    await asyncDb.run(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS category TEXT`, []);
+    await asyncDb.run(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS type TEXT DEFAULT 'Lainnya'`, []);
+    await asyncDb.run(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS author TEXT`, []);
+    await asyncDb.run(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS year TEXT`, []);
 
-    // Coba tambahkan kolom 'type' jika belum ada (untuk migrasi database lama)
-    try {
-      await asyncDb.run('ALTER TABLE documents ADD COLUMN type TEXT DEFAULT \'Lainnya\'');
-      console.log('✓ Column "type" added for migration.');
-    } catch (error) {
-      if (!error.message.includes('duplicate column name') && !error.message.includes('already exists')) {
-        console.error('Migration error (type):', error);
-      }
-    }
-
-    try {
-      await asyncDb.run('ALTER TABLE documents ADD COLUMN author TEXT');
-      console.log('✓ Column "author" added for migration.');
-    } catch (error) {
-      if (!error.message.includes('duplicate column name') && !error.message.includes('already exists')) console.error('Migration error (author):', error);
-    }
-
-    try {
-      await asyncDb.run('ALTER TABLE documents ADD COLUMN year TEXT');
-      console.log('✓ Column "year" added for migration.');
-    } catch (error) {
-      if (!error.message.includes('duplicate column name') && !error.message.includes('already exists')) console.error('Migration error (year):', error);
-    }
-
-    // Update otomatis data lama agar menyesuaikan tipe berdasarkan link-nya
-    try {
-      await asyncDb.run(`UPDATE documents SET type = 'Tesis' WHERE link LIKE '%thesis%' AND type = 'Lainnya'`, []);
-      await asyncDb.run(`UPDATE documents SET type = 'Skripsi' WHERE link LIKE '%skripsi%' AND type = 'Lainnya'`, []);
-      await asyncDb.run(`UPDATE documents SET type = 'Artikel' WHERE link LIKE '%article%' AND type = 'Lainnya'`, []);
-      await asyncDb.run(`UPDATE documents SET type = 'Monografi' WHERE link LIKE '%monograph%' AND type = 'Lainnya'`, []);
-      await asyncDb.run(`UPDATE documents SET type = 'Laporan Penelitian' WHERE (link LIKE '%laporan_penelitian%' OR link LIKE '%laporan=5fpenelitian%') AND type = 'Lainnya'`, []);
-      await asyncDb.run(`UPDATE documents SET type = 'Konferensi' WHERE (link LIKE '%conference_item%' OR link LIKE '%conference=5fitem%') AND type = 'Lainnya'`, []);
-      await asyncDb.run(`UPDATE documents SET type = 'Disertasi' WHERE link LIKE '%disertasi%' AND type = 'Lainnya'`, []);
-      await asyncDb.run(`UPDATE documents SET type = 'Buku' WHERE link LIKE '%book%' AND type = 'Lainnya'`, []);
-      await asyncDb.run(`UPDATE documents SET type = 'Buku' WHERE type = 'Book'`, []);
-      console.log('✓ Data lama berhasil disinkronisasi dengan tipe filter.');
-    } catch (e) {
-      console.error('Sinkronisasi tipe gagal:', e);
-    }
-
+    console.log('✓ Database schema verified');
     return true;
   } catch (error) {
     console.error('❌ Error initializing database:', error);
@@ -149,36 +85,6 @@ async function insertSampleData(db) {
       year: '',
       description: 'Halaman utama UIN Antasari Banjarmasin',
       content: 'Universitas Islam Negeri Antasari Banjarmasin adalah perguruan tinggi negeri yang berlokasi di Banjarmasin, Indonesia'
-    },
-    {
-      title: 'Program Studi Informatika',
-      link: 'https://idr.uin-antasari.ac.id/informatika',
-      category: 'Akademik',
-      type: 'Lainnya',
-      author: '',
-      year: '',
-      description: 'Informasi tentang program studi Informatika',
-      content: 'Program Studi Informatika menyediakan pendidikan berkualitas dalam bidang teknologi informasi dan komputer'
-    },
-    {
-      title: 'Penelitian dan Pengembangan',
-      link: 'https://idr.uin-antasari.ac.id/research',
-      category: 'Penelitian',
-      type: 'Lainnya',
-      author: '',
-      year: '',
-      description: 'Pusat penelitian dan pengembangan UIN Antasari',
-      content: 'Penelitian di UIN Antasari mencakup berbagai bidang akademik dan inovasi teknologi'
-    },
-    {
-      title: 'Layanan Akademik',
-      link: 'https://idr.uin-antasari.ac.id/akademik',
-      category: 'Akademik',
-      type: 'Lainnya',
-      author: '',
-      year: '',
-      description: 'Layanan akademik untuk mahasiswa',
-      content: 'Layanan akademik meliputi pendaftaran, akademik, dan bantuan kepada mahasiswa'
     }
   ];
 
@@ -186,28 +92,21 @@ async function insertSampleData(db) {
     for (const sample of samples) {
       await asyncDb.run(
         `INSERT INTO documents (title, link, description, content, category, type, author, year) 
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (link) DO NOTHING`,
         [sample.title, sample.link, sample.description, sample.content, sample.category, sample.type, sample.author, sample.year]
       );
     }
-    console.log(`✓ ${samples.length} sample data inserted`);
   } catch (error) {
-    // Ignore duplicate key errors (link already exists)
-    if (error.code !== 'SQLITE_CONSTRAINT') {
+    if (error.code !== '23505') {
       console.error('❌ Error inserting sample data:', error);
     }
   }
 }
 
-// Check if document exists by link
 async function documentExists(db, link) {
   const asyncDb = promisifyDb(db);
-  
   try {
-    const result = await asyncDb.get(
-      `SELECT id FROM documents WHERE link = ?`,
-      [link]
-    );
+    const result = await asyncDb.get(`SELECT id FROM documents WHERE link = ?`, [link]);
     return result ? result.id : null;
   } catch (error) {
     console.error('❌ Error checking document:', error);
@@ -215,56 +114,15 @@ async function documentExists(db, link) {
   }
 }
 
-// Insert single document (dengan duplicate checking)
-async function insertDocument(db, data) {
-  const asyncDb = promisifyDb(db);
-  
-  try {
-    // Validasi input
-    if (!data.title || !data.link) {
-      throw new Error('title dan link harus diisi');
-    }
-
-    // Cek apakah link sudah ada (ambil ID dan tipe lama)
-    const existingDoc = await asyncDb.get('SELECT id, type FROM documents WHERE link = ?', [data.link]);
-    
-    if (existingDoc) {
-      // Jika data lama bertipe "Lainnya" dan kita mendapat tipe baru yang lebih spesifik, lakukan UPDATE!
-      if (existingDoc.type === 'Lainnya' && data.type && data.type !== 'Lainnya') {
-        await asyncDb.run(
-          `UPDATE documents SET title = ?, description = ?, content = ?, type = ?, author = ?, year = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
-          [data.title, data.description || '', data.content || '', data.type, data.author || '', data.year || '', existingDoc.id]
-        );
-        console.log(`✨ Document Di-upgrade: ${data.title} (Menjadi: ${data.type})`);
-        return { success: true, id: existingDoc.id };
-      }
-      return { success: false, message: 'Link sudah ada', id: existingDoc.id };
-    }
-
-    // Insert data baru
-    const result = await asyncDb.run(
-      `INSERT INTO documents (title, link, description, content, category, type, author, year) 
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-      [data.title, data.link, data.description || '', data.content || '', data.category || null, data.type || 'Lainnya', data.author || '', data.year || '']
-    );
-
-    console.log(`✓ Document inserted: ${data.title} (ID: ${result.id})`);
-    return { success: true, id: result.id };
-  } catch (error) {
-    console.error(`❌ Error inserting document:`, error);
-    return { success: false, error: error.message };
-  }
-}
-
-// Insert multiple documents (batch insert)
+// Insert multiple documents (batch insert) - DIPERBAIKI
 async function insertDocuments(db, documents) {
   const asyncDb = promisifyDb(db);
   
   const results = {
     inserted: 0,
+    updated: 0,
     duplicates: 0,
-    errors: 0,
-    details: []
+    errors: 0
   };
 
   const total = documents.length;
@@ -276,7 +134,6 @@ async function insertDocuments(db, documents) {
     for (let i = 0; i < total; i++) {
       const doc = documents[i];
       
-      // Progress log setiap 500 data
       if ((i + 1) % 500 === 0 || i + 1 === total) {
         console.log(`   ➔ Progress: [${i + 1}/${total}] data diproses...`);
       }
@@ -287,42 +144,39 @@ async function insertDocuments(db, documents) {
           continue;
         }
 
-        // 1. Cek apakah link sudah ada (Ambil juga kolom author dan year)
-        const existingDoc = await asyncDb.get('SELECT id, type, author, year FROM documents WHERE link = ?', [doc.link]);
+        // Cek apakah link sudah ada
+        const existingDoc = await asyncDb.get(
+          'SELECT id, type, author, year FROM documents WHERE link = ?', 
+          [doc.link]
+        );
 
         if (existingDoc) {
-          // 2. LOGIKA PATCH: Cek apakah data lama perlu dilengkapi
+          // Hanya lengkapi kolom yang kosong atau upgrade tipe dari 'Lainnya'
           const isAuthorEmpty = !existingDoc.author || existingDoc.author === '' || existingDoc.author === 'Penulis Tidak Diketahui';
           const isYearEmpty = !existingDoc.year || existingDoc.year === '';
           const isTypeUpgrade = existingDoc.type === 'Lainnya' && doc.type && doc.type !== 'Lainnya';
 
-          if (isAuthorEmpty || isYearEmpty || isTypeUpgrade) {
-            // Lakukan UPDATE untuk melengkapi data yang kosong
+          const author = isAuthorEmpty ? (doc.author || existingDoc.author) : existingDoc.author;
+          const year   = isYearEmpty   ? (doc.year   || existingDoc.year)   : existingDoc.year;
+          const type   = isTypeUpgrade ? doc.type : existingDoc.type;
+
+          // Cek apakah benar-benar ada perubahan nilai
+          const changed = author !== existingDoc.author || year !== existingDoc.year || type !== existingDoc.type;
+
+          if (changed) {
             await asyncDb.run(
-              `UPDATE documents SET 
-               title = ?, 
-               author = ?, 
-               year = ?, 
-               type = ?, 
-               updated_at = CURRENT_TIMESTAMP 
-               WHERE id = ?`,
-              [
-                doc.title, 
-                doc.author || existingDoc.author, 
-                doc.year || existingDoc.year, 
-                (isTypeUpgrade ? doc.type : existingDoc.type), 
-                existingDoc.id
-              ]
+              `UPDATE documents SET author = ?, year = ?, type = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+              [author, year, type, existingDoc.id]
             );
-            results.inserted++; // Dihitung sebagai data yang berhasil diperbarui
+            results.updated++;
           } else {
             results.duplicates++;
           }
           continue;
         }
 
-        // 3. Jika benar-benar data baru, lakukan INSERT
-        const result = await asyncDb.run(
+        // Jika benar-benar data baru, lakukan INSERT
+        await asyncDb.run(
           `INSERT INTO documents (title, link, description, content, type, author, year) 
            VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
           [doc.title, doc.link, doc.description || '', '', doc.type || 'Lainnya', doc.author || '', doc.year || '']
@@ -339,51 +193,22 @@ async function insertDocuments(db, documents) {
 
   return results;
 }
-// Search documents
-async function searchDocuments(db, query, limit = 20) {
-  const asyncDb = promisifyDb(db);
-  
-  try {
-    if (!query || query.trim() === '') {
-      return [];
-    }
 
-    const searchQuery = `%${query}%`;
-    const results = await asyncDb.all(
-      `SELECT id, title, link, description, content, category, type, author, year, created_at 
-      FROM documents 
-      WHERE title LIKE ? OR content LIKE ? OR description LIKE ?
-      ORDER BY 
-        CASE 
-          WHEN type = 'Skripsi' THEN 1
-          WHEN type = 'Tesis' THEN 2
-          WHEN type = 'Disertasi' THEN 3
-          ELSE 4
-        END,
-        created_at DESC
-      LIMIT ?`,
-      [searchQuery, searchQuery, searchQuery, limit]
-    );
-
-    return results;
-  } catch (error) {
-    console.error('❌ Error searching documents:', error);
-    return [];
-  }
-}
-
-// Search documents dengan FTS5 (Full Text Search dengan ranking)
-// Ganti fungsi searchDocumentsWithFTS yang lama dengan ini:
+// Search documents dengan filter & pagination
 async function searchDocumentsWithFTS(db, query, typeFilter, page = 1, limit = 10, sortBy = 'relevance') {
   try {
-    const offset = (page - 1) * limit;
+    const safeLimit = Math.min(Math.max(parseInt(limit) || 10, 1), 50);
+    const safePage = Math.max(parseInt(page) || 1, 1);
+    const offset = (safePage - 1) * safeLimit;
+    
     let params = [];
     let whereClauses = [];
+    const cleanQuery = query ? query.trim() : '';
 
-    // 1. Logika Pencarian (Query)
-    if (query && query.trim() !== '') {
-      params.push(`%${query.trim()}%`);
-      whereClauses.push(`(title ILIKE $${params.length} OR content ILIKE $${params.length} OR description ILIKE $${params.length} OR author ILIKE $${params.length})`);
+    // 1. Logika Pencarian (Query) - abaikan kolom content karena selalu kosong
+    if (cleanQuery !== '') {
+      params.push(`%${cleanQuery}%`);
+      whereClauses.push(`(title ILIKE $${params.length} OR description ILIKE $${params.length} OR author ILIKE $${params.length})`);
     }
 
     // 2. Logika Filter Tipe
@@ -394,19 +219,17 @@ async function searchDocumentsWithFTS(db, query, typeFilter, page = 1, limit = 1
 
     const whereSql = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
 
-    // 3. Hitung Total Data (PENTING untuk Pagination)
+    // 3. Hitung Total Data
     const countSql = `SELECT COUNT(*) as total FROM documents ${whereSql}`;
     const countRes = await db.query(countSql, params);
     const total = parseInt(countRes.rows[0].total);
 
     // 4. Tentukan Urutan (Sort)
-    // Prioritaskan tipe dokumen tertentu
     const typePriority = `(CASE WHEN type = 'Skripsi' THEN 1 WHEN type = 'Tesis' THEN 2 WHEN type = 'Disertasi' THEN 3 ELSE 4 END)`;
 
-    let orderBy = `ORDER BY year DESC NULLS LAST, created_at DESC`; // default newest
+    let orderBy = `ORDER BY year DESC NULLS LAST, created_at DESC`;
     if (sortBy === 'relevance') {
-      if (query) {
-        // Prioritaskan yang judulnya mirip di awal
+      if (cleanQuery !== '') {
         orderBy = `ORDER BY (CASE WHEN title ILIKE $1 THEN 1 ELSE 2 END), ${typePriority}, created_at DESC`;
       } else {
         orderBy = `ORDER BY ${typePriority}, created_at DESC`;
@@ -414,12 +237,13 @@ async function searchDocumentsWithFTS(db, query, typeFilter, page = 1, limit = 1
     }
 
     // 5. Ambil Data dengan Limit & Offset
+    params.push(safeLimit, offset);
     const dataSql = `
-      SELECT id, title, link, description, content, category, type, author, year, created_at
+      SELECT id, title, link, description, category, type, author, year, created_at
       FROM documents 
       ${whereSql} 
       ${orderBy} 
-      LIMIT ${limit} OFFSET ${offset}
+      LIMIT $${params.length - 1} OFFSET $${params.length}
     `;
     
     const dataRes = await db.query(dataSql, params);
@@ -427,8 +251,8 @@ async function searchDocumentsWithFTS(db, query, typeFilter, page = 1, limit = 1
     return {
       results: dataRes.rows,
       total: total,
-      page: page,
-      totalPages: Math.ceil(total / limit)
+      page: safePage,
+      totalPages: Math.ceil(total / safeLimit)
     };
   } catch (error) {
     console.error('❌ Error searching with PostgreSQL:', error);
@@ -436,95 +260,40 @@ async function searchDocumentsWithFTS(db, query, typeFilter, page = 1, limit = 1
   }
 }
 
-// Get all documents
 async function getAllDocuments(db, limit = 100) {
   const asyncDb = promisifyDb(db);
-  
+  const safeLimit = Math.min(Math.max(parseInt(limit) || 100, 1), 200);
   try {
-    const results = await asyncDb.all(
-      `SELECT id, title, link, description, content, category, type, author, year, created_at, updated_at 
+    return await asyncDb.all(
+      `SELECT id, title, link, description, category, type, author, year, created_at, updated_at 
        FROM documents 
        ORDER BY created_at DESC
        LIMIT ?`,
-      [limit]
+      [safeLimit]
     );
-
-    return results;
   } catch (error) {
     console.error('❌ Error getting documents:', error);
     return [];
   }
 }
 
-// Get document by ID
 async function getDocumentById(db, id) {
   const asyncDb = promisifyDb(db);
-  
   try {
-    const result = await asyncDb.get(
+    return await asyncDb.get(
       `SELECT id, title, link, description, content, category, type, author, year, created_at, updated_at 
        FROM documents 
        WHERE id = ?`,
       [id]
     );
-
-    return result;
   } catch (error) {
     console.error('❌ Error getting document:', error);
     return null;
   }
 }
 
-// Update document
-async function updateDocument(db, id, data) {
-  const asyncDb = promisifyDb(db);
-  
-  try {
-    const result = await asyncDb.run(
-      `UPDATE documents 
-       SET title = ?, description = ?, content = ?, updated_at = CURRENT_TIMESTAMP 
-       WHERE id = ?`,
-      [data.title || '', data.description || '', data.content || '', id]
-    );
-
-    if (result.changes > 0) {
-      console.log(`✓ Document updated: ID ${id}`);
-      return { success: true };
-    } else {
-      return { success: false, message: 'Document not found' };
-    }
-  } catch (error) {
-    console.error('❌ Error updating document:', error);
-    return { success: false, error: error.message };
-  }
-}
-
-// Delete document
-async function deleteDocument(db, id) {
-  const asyncDb = promisifyDb(db);
-  
-  try {
-    const result = await asyncDb.run(
-      `DELETE FROM documents WHERE id = ?`,
-      [id]
-    );
-
-    if (result.changes > 0) {
-      console.log(`✓ Document deleted: ID ${id}`);
-      return { success: true };
-    } else {
-      return { success: false, message: 'Document not found' };
-    }
-  } catch (error) {
-    console.error('❌ Error deleting document:', error);
-    return { success: false, error: error.message };
-  }
-}
-
-// Get statistics
 async function getStatistics(db) {
   const asyncDb = promisifyDb(db);
-  
   try {
     const result = await asyncDb.get(
       `SELECT 
@@ -545,39 +314,15 @@ async function getStatistics(db) {
   }
 }
 
-// Clear all documents (dangerous!)
-async function clearAllDocuments(db) {
-  const asyncDb = promisifyDb(db);
-  
-  try {
-    const result = await asyncDb.run(
-      `DELETE FROM documents`,
-      []
-    );
-
-    console.log(`✓ All documents cleared (${result.changes} rows deleted)`);
-    return { success: true, deleted: result.changes };
-  } catch (error) {
-    console.error('❌ Error clearing documents:', error);
-    return { success: false, error: error.message };
-  }
-}
-
-// Export functions
 module.exports = {
   initConnection,
   initDatabase,
   insertSampleData,
   documentExists,
-  insertDocument,
   insertDocuments,
-  searchDocuments,
   searchDocumentsWithFTS,
   getAllDocuments,
   getDocumentById,
-  updateDocument,
-  deleteDocument,
   getStatistics,
-  clearAllDocuments,
   promisifyDb
 };
