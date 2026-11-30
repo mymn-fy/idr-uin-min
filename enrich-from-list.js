@@ -28,7 +28,6 @@ const LIST_URLS = [
   { url: 'https://idr.uin-antasari.ac.id/view/doctype/laporan=5Fpenelitian.html', type: 'Laporan Penelitian' },
   { url: 'https://idr.uin-antasari.ac.id/view/doctype/conference=5Fitem.html',    type: 'Konferensi' },
   { url: 'https://idr.uin-antasari.ac.id/view/doctype/disertasi.html',            type: 'Disertasi' },
-  { url: 'https://idr.uin-antasari.ac.id/view/doctype/book.html',                 type: 'Buku' },
   { url: 'https://idr.uin-antasari.ac.id/view/doctype/other.html',                type: 'Lainnya' },
 ];
 
