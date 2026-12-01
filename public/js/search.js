@@ -114,6 +114,14 @@ function showDocumentModal(result) {
       </div>
     `);
   }
+  if (result.category) {
+    metaItems.push(`
+      <div class="modal-chip">
+        <span class="material-symbols-rounded">account_balance</span>
+        <span>${escapeHtml(result.category)}</span>
+      </div>
+    `);
+  }
   const metaHtml = metaItems.length ? `<div class="modal-meta-chips">${metaItems.join('')}</div>` : '';
 
   let arabicHtml = '';
@@ -144,7 +152,7 @@ function showDocumentModal(result) {
   `;
 
   documentModal.classList.add('active');
-  document.body.style.overflow = 'hidden'; // Kunci scroll di halaman utama
+  document.body.style.overflow = 'hidden';
 }
 
 // ========================================
@@ -166,6 +174,7 @@ let debounceTimer;
 
 // ========================================
 // Theme & Font Management
+// ========================================
 function initFontMode() {
   const savedFont = localStorage.getItem('arabicFont') || 'amiri';
   if (savedFont === 'aref') {
@@ -176,7 +185,6 @@ function initFontMode() {
 }
 
 function toggleFontMode() {
-  // Menghapus toast sebelumnya agar tidak menumpuk saat tombol diklik cepat/berkali-kali
   toastContainer.innerHTML = '';
 
   const isAref = document.body.classList.contains('font-aref');
@@ -229,7 +237,6 @@ function toggleSidebar() {
   }
 }
 
-// GANTI DENGAN INI ↓↓↓
 // ========================================
 // Sidebar Mode Management
 // ========================================
@@ -238,20 +245,17 @@ const controlMenuBtn = document.getElementById('controlMenuBtn');
 const controlMenuPanel = document.getElementById('controlMenuPanel');
 const sidebarModeInputs = document.querySelectorAll('input[name="sidebarMode"]');
 
-// Toggle control panel
 controlMenuBtn.addEventListener('click', (e) => {
   e.stopPropagation();
   controlMenuPanel.classList.toggle('open');
 });
 
-// Close panel when clicking outside
 document.addEventListener('click', (e) => {
   if (!controlMenuPanel.contains(e.target) && e.target !== controlMenuBtn) {
     controlMenuPanel.classList.remove('open');
   }
 });
 
-// Apply sidebar mode
 function setSidebarMode(mode) {
   sidebarModeInputs.forEach(input => {
     input.checked = input.value === mode;
@@ -299,7 +303,6 @@ function closeMobileSidebar() {
 // Toast Notifications
 // ========================================
 function showToast(message, type = 'info') {
-  // Batasi maksimal 3 toast yang tampil bersamaan untuk seluruh aplikasi
   while (toastContainer.children.length >= 3) {
     toastContainer.removeChild(toastContainer.firstElementChild);
   }
@@ -322,7 +325,6 @@ function showToast(message, type = 'info') {
   toastContainer.appendChild(toast);
 
   setTimeout(() => {
-    // Cegah error jika elemen toast sudah dihapus sebelumnya
     if (toast.parentNode === toastContainer) {
       toast.classList.add('removing');
       toast.addEventListener('animationend', () => toast.remove());
@@ -433,7 +435,6 @@ function toggleSortDropdown(e) {
   e.stopPropagation();
   const isOpen = sortFilterDropdown.classList.contains('open');
   
-  // Close all other dropdowns first
   document.querySelectorAll('.custom-select-dropdown.open').forEach(d => {
     if (d !== sortFilterDropdown) d.classList.remove('open');
   });
@@ -457,11 +458,9 @@ sortFilterOptions.forEach(option => {
     const value = option.dataset.value;
     const label = option.querySelector('span:last-child').textContent;
     
-    // Update state
     state.sortBy = value;
     state.page = 1;
     
-    // Update UI
     sortFilterValue.textContent = label;
     sortFilterOptions.forEach(o => o.classList.remove('active'));
     option.classList.add('active');
@@ -471,7 +470,6 @@ sortFilterOptions.forEach(option => {
   });
 });
 
-// Close when clicking outside
 document.addEventListener('click', (e) => {
   if (!sortFilterTrigger.contains(e.target) && !sortFilterDropdown.contains(e.target)) {
     closeSortDropdown();
@@ -502,10 +500,8 @@ sidebarToggle.addEventListener('click', () => {
   const isCollapsed = sidebar.classList.contains('collapsed');
   
   if (isCollapsed) {
-    // Dari collapsed → expanded
     setSidebarMode('expanded');
   } else {
-    // Dari expanded → collapsed
     setSidebarMode('collapsed');
   }
 });
@@ -603,7 +599,6 @@ function renderResults() {
     const badgeClass = `result-badge--${typeKey}`;
     const typeColor = getTypeColor(result.type);
 
-    // Perbaiki typo/kesalahan ketik dari data sumber asli sebelum di-render
     const cleanTitle = fixTypos(result.title);
     const cleanDesc = fixTypos(result.description);
     const cleanContent = fixTypos(result.content);
@@ -616,6 +611,12 @@ function renderResults() {
       metaItems.push(`<span class="result-meta-item"><span class="material-symbols-rounded">calendar_today</span> ${escapeHtml(result.year)}</span>`);
     }
     const metaHtml = metaItems.length ? `<div class="result-meta">${metaItems.join('')}</div>` : '';
+
+    // Kapsul Fakultas tepat di bawah nama penulis & tahun
+    const cleanCategory = result.category ? result.category.trim() : '';
+    const facultyHtml = cleanCategory
+      ? `<div class="result-faculty"><span class="result-faculty-badge"><span class="material-symbols-rounded">account_balance</span>${escapeHtml(cleanCategory)}</span></div>`
+      : '';
 
     const descDir = getTextDirection(cleanDesc);
     const descHtml = cleanDesc 
@@ -636,13 +637,12 @@ function renderResults() {
       </div>
       <a href="${escapeHtml(result.link)}" target="_blank" rel="noopener noreferrer" class="result-url">${escapeHtml(result.link)}</a>
       ${metaHtml}
+      ${facultyHtml}
       ${descHtml}
       ${contentHtml}
     `;
 
-    // Tambahkan event listener untuk memunculkan modal jika kartu diklik
     card.addEventListener('click', (e) => {
-      // Tapi jangan munculkan modal jika user mengklik bagian link (URL) langsung
       if (!e.target.closest('.result-url')) {
         showDocumentModal(result);
       }
@@ -672,17 +672,14 @@ function renderPagination() {
     if (p === '...') {
       ellipsisCount++;
       
-      // Jika ada 2 tanda '...', jadikan yang pertama sebagai teks titik biasa,
-      // dan yang terakhir (atau satu-satunya) sebagai kotak input "Ke.."
       if (totalEllipsis > 1 && ellipsisCount === 1) {
         const span = document.createElement('span');
         span.className = 'page-number ellipsis';
         span.textContent = '...';
         pageNumbersDiv.appendChild(span);
-        return; // Lanjut ke perulangan berikutnya
+        return;
       }
 
-      // Ganti titik tiga (...) dengan kotak input "Ke.."
       const jumpWrapper = document.createElement('div');
       jumpWrapper.className = 'page-jump-wrapper';
 
@@ -705,8 +702,6 @@ function renderPagination() {
         }
       });
 
-      // FIX: Otomatis scroll ke atas saat input di-fokus pada mobile
-      // agar tidak tertutup keyboard.
       jumpInput.addEventListener('focus', (e) => {
         if (window.innerWidth <= 768) {
           setTimeout(() => {
@@ -776,25 +771,20 @@ function getTypeKey(type) {
 
 function getTextDirection(text) {
   if (!text) return 'ltr';
-  // Abaikan angka/simbol, temukan HURUF pertama (Latin atau Arab) dalam teks
   const match = text.match(/[a-zA-Z\u0600-\u06FF]/);
-  // Jika huruf pertama adalah Arab, jadikan 'rtl' (Kanan), selain itu 'ltr' (Kiri)
   return match && /[\u0600-\u06FF]/.test(match[0]) ? 'rtl' : 'ltr';
 }
 
 function formatTitle(title) {
   if (!title) return '';
   
-  // Pisahkan judul jika mengandung tanda "=" (biasanya format dwibahasa)
   if (title.includes('=')) {
-    // Filter untuk mencegah bagian kosong jika ada "=" berlebih di awal/akhir
     const parts = title.split('=').filter(p => p.trim().length > 0);
     const formattedParts = parts.map(part => {
       const trimmed = part.trim();
       const dir = getTextDirection(trimmed);
       return `<div class="title-part" dir="${dir}">${wrapArabic(escapeHtml(toTitleCase(trimmed)))}</div>`;
     });
-    // Gabungkan kembali menggunakan span sebagai garis pemisah secara vertikal
     return formattedParts.join('<div class="title-separator"></div>');
   }
   
@@ -828,19 +818,14 @@ function highlightQuery(content, query) {
 
 function wrapArabic(text) {
   if (!text) return '';
-  // Regex menangkap kalimat Arab utuh (termasuk angka dan tanda baca di tengahnya).
-  // Disertai Kuantifier (+) agar performa cepat dan aman dari memori browser yang freeze.
   const arabicRegex = /([\u0600-\u06FF\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]+(?:(?:[\s0-9.,\-\/()\[\]{}:'"=+]|<\/?mark>|&(?:[a-z]+|#\d+);)+[\u0600-\u06FF\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]+)*)/g;
   
   const arabicDigits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
   
   return text.replace(arabicRegex, (match) => {
-    // Mengubah angka Latin (0-9) menjadi angka Timur/Arab (٠-٩) khusus pada porsi teks Arab.
-    // Regex /(<[^>]+>|&#?\w+;)|([0-9])/g digunakan untuk MELINDUNGI tag HTML (cth: <mark>)
-    // dan karakter entitas HTML agar angkanya tidak ikut terkonversi dan merusak tampilan web.
     const converted = match.replace(/(<[^>]+>|&#?\w+;)|([0-9])/g, (m, htmlOrEntity, digit) => {
-      if (htmlOrEntity) return htmlOrEntity; // Abaikan jika ini adalah tag/entitas HTML
-      return arabicDigits[digit];            // Ubah menjadi angka Arab jika ini sekadar angka biasa
+      if (htmlOrEntity) return htmlOrEntity;
+      return arabicDigits[digit];
     });
     return `<span class="arabic-text" dir="rtl">${converted}</span>`;
   });
@@ -849,18 +834,12 @@ function wrapArabic(text) {
 function fixTypos(text) {
   if (!text) return '';
   
-  // 1. Normalisasi Unicode (NFKC)
-  // Mengubah karakter "Arabic Presentation Forms" (biasanya akibat copy-paste dari PDF)
-  // kembali menjadi huruf Arab standar, sehingga font Aref Ruqaa bisa merendernya secara utuh.
   let fixedText = text.normalize('NFKC');
 
-  // Kamus perbaikan teks bawaan dari sumber aslinya yang salah ketik/terbalik
   const corrections = [
-    // Memperbaiki teks "Al-Qira'ah Al-Rasyidah" yang terbalik harfiah (termasuk spasi invisible)
     { error: /ةديشرلا[\s\u200B-\u200F\uFEFF]*ةءارقلا/g, fix: 'القراءة الرشيدة' },
     { error: /Qur;an/gi, fix: "Qur'an" },
     { error: /Qira;ah/gi, fix: "Qira'ah" },
-    // Memperbaiki typo bawaan penulis: kurung ganda dan titik di akhir judul Arab
     { error: /\(([^()]+?)\s*\((دراسة\s*داللية|دراسةداللية)\./g, fix: '$1 (دراسة داللية)' }
   ];
   
@@ -886,16 +865,12 @@ function escapeHtml(text) {
 function formatAuthorNames(authorStr) {
   if (!authorStr) return '';
   
-  // 1. Perbaiki nama yang tergabung/fused akibat bug spasi HTML scraper lawas
-  // Contoh: "MasdariWardani" dipisahkan menjadi "Masdari; Wardani"
   let fixedStr = authorStr.replace(/([a-z])([A-Z])/g, '$1; $2');
   
-  // 2. Pisahkan berdasarkan pemisah yang umum (titik koma, kata "and", atau "&")
   let authors = fixedStr.split(/\s*;\s*|\s+and\s+|\s*&\s*/i);
   
   let formattedAuthors = authors.map(author => {
     author = author.trim();
-    // 3. Jika formatnya "Nama Belakang, Nama Depan", kita balik posisinya
     if (author.includes(',')) {
       let parts = author.split(',');
       if (parts.length >= 2) {
@@ -914,7 +889,6 @@ function formatAuthorNames(authorStr) {
 function toTitleCase(str) {
   if (!str) return '';
 
-  // 1. Daftar singkatan yang harus tetap HURUF BESAR (Acronyms)
   const acronyms = [
     'UPT', 'UIN', 'IAIN', 'IDR', 'PTIPD', 'LPM', 'LP2M', 'NIDN', 'NIP', 
     'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 
@@ -928,7 +902,6 @@ function toTitleCase(str) {
     'PDF', 'JPG', 'PNG', 'MP4', 'MOV', 'ZIP', 'RAR', 'XML', 'JSON'
   ];
 
-  // 2. Daftar kata hubung yang harus tetap huruf kecil (kecuali di awal kalimat)
   const minorWords = [
     'di', 'ke', 'dari', 'pada', 'dalam', 'dan', 'yang', 'untuk', 
     'dengan', 'terhadap', 'sebagai', 'oleh', 'a', 'an', 'the', 'of', 'in',
@@ -939,27 +912,23 @@ function toTitleCase(str) {
     .toLowerCase()
     .split(' ')
     .map((word, index) => {
-      // Hilangkan tanda baca untuk pengecekan singkatan (misal "UIN," menjadi "UIN")
       const cleanWord = word.replace(/[.,\/#!$%\^&\*;:{}=\-_`~()]/g, "").toUpperCase();
 
-      // Jika kata ada di daftar singkatan, kembalikan versi huruf besar semua
       if (acronyms.includes(cleanWord)) {
         return word.toUpperCase();
       }
       
-      // Jika kata ada di daftar minorWords dan bukan kata pertama, biarkan kecil
       if (index > 0 && minorWords.includes(word)) {
         return word;
       }
 
-      // Standar Title Case: Huruf pertama kapital, sisanya kecil
       return word.charAt(0).toUpperCase() + word.slice(1);
     })
     .join(' ');
 }
 
 function initFontToggleBtn() {
-  if (document.getElementById('fontToggleBtn')) return; // Cegah tombol ganda
+  if (document.getElementById('fontToggleBtn')) return;
   const fontToggleBtn = document.createElement('button');
   fontToggleBtn.id = 'fontToggleBtn';
   fontToggleBtn.className = 'icon-btn desktop-only'; 
@@ -973,25 +942,18 @@ function initFontToggleBtn() {
 }
 
 // ========================================
-// Category Counts
-// ========================================
-
-// ========================================
 // Global Click Handler
 // ========================================
 
 document.addEventListener('click', (e) => {
-  // Close sort dropdown
   if (!sortFilterTrigger.contains(e.target) && !sortFilterDropdown.contains(e.target)) {
     closeSortDropdown();
   }
   
-  // Close filter dropdown
   if (!filterBtn.contains(e.target) && !filterDropdown.contains(e.target)) {
     closeFilterDropdown();
   }
   
-  // Close control menu
   if (!controlMenuBtn.contains(e.target) && !controlMenuPanel.contains(e.target)) {
     controlMenuPanel.classList.remove('open');
   }
@@ -1081,7 +1043,6 @@ function closeFilterDropdown() {
   document.body.style.overflow = '';
 }
 
-// Swipe down gesture detection untuk mobile
 if (filterDropdown) {
   filterDropdown.addEventListener('touchstart', (e) => {
     touchStartY = e.touches[0].clientY;
@@ -1101,7 +1062,6 @@ if (filterDropdown) {
   filterDropdown.addEventListener('touchend', () => {
     filterDropdown.style.transition = '';
     const swipeDistance = touchEndY - touchStartY;
-    // Jika swipe down lebih dari 50px dan user tidak sedang scroll, tutup dropdown
     if (swipeDistance > 80 && filterDropdown.scrollTop <= 0) {
       closeFilterDropdown();
     } else {
@@ -1131,7 +1091,6 @@ filterOptions.forEach(option => {
     state.page = 1;
     closeFilterDropdown();
 
-    // Debounce filter option click
     clearTimeout(filterDebounceTimer);
     filterDebounceTimer = setTimeout(() => {
       search();

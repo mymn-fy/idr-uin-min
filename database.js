@@ -1,9 +1,5 @@
 const { Pool } = require('pg');
 
-/**
- * Database Module - Manajemen PostgreSQL (Supabase) untuk Search Engine
- */
-
 function promisifyDb(db) {
   return {
     run: async (sql, params = []) => {
@@ -27,7 +23,6 @@ function promisifyDb(db) {
   };
 }
 
-// Initialize database connection (max: 1 penting untuk Vercel Serverless)
 function initConnection() {
   const pool = new Pool({
     connectionString: process.env.DATABASE_URL,
@@ -38,7 +33,6 @@ function initConnection() {
   return pool;
 }
 
-// Initialize database tables
 async function initDatabase(db) {
   const asyncDb = promisifyDb(db);
   
@@ -71,7 +65,6 @@ async function initDatabase(db) {
   }
 }
 
-// Insert sample data
 async function insertSampleData(db) {
   const asyncDb = promisifyDb(db);
   
@@ -79,12 +72,12 @@ async function insertSampleData(db) {
     {
       title: 'Universitas Islam Negeri Antasari',
       link: 'https://idr.uin-antasari.ac.id',
-      category: 'Homepage',
+      category: '',
       type: 'Lainnya',
       author: '',
       year: '',
-      description: 'Halaman utama UIN Antasari Banjarmasin',
-      content: 'Universitas Islam Negeri Antasari Banjarmasin adalah perguruan tinggi negeri yang berlokasi di Banjarmasin, Indonesia'
+      description: '',
+      content: ''
     }
   ];
 
@@ -103,7 +96,6 @@ async function insertSampleData(db) {
   }
 }
 
-// Ambil semua link yang sudah terdaftar dalam satu kali query cepat (untuk Cron hemat kuota)
 async function getExistingLinks(db) {
   try {
     const res = await db.query('SELECT link FROM documents');
@@ -125,7 +117,6 @@ async function documentExists(db, link) {
   }
 }
 
-// Insert multiple documents (batch insert)
 async function insertDocuments(db, documents) {
   const asyncDb = promisifyDb(db);
   
@@ -157,27 +148,32 @@ async function insertDocuments(db, documents) {
 
         const cleanLink = doc.link.replace('/id/eprint/', '/');
 
-        // Cek apakah link sudah ada
         const existingDoc = await asyncDb.get(
-          'SELECT id, type, author, year FROM documents WHERE link = ?', 
+          'SELECT id, type, category, author, year FROM documents WHERE link = ?', 
           [cleanLink]
         );
 
         if (existingDoc) {
-          const isAuthorEmpty = !existingDoc.author || existingDoc.author === '' || existingDoc.author === 'Penulis Tidak Diketahui';
-          const isYearEmpty = !existingDoc.year || existingDoc.year === '';
-          const isTypeUpgrade = existingDoc.type === 'Lainnya' && doc.type && doc.type !== 'Lainnya';
+          const isAuthorEmpty   = !existingDoc.author || existingDoc.author === '' || existingDoc.author === 'Penulis Tidak Diketahui';
+          const isYearEmpty     = !existingDoc.year || existingDoc.year === '';
+          const isCategoryEmpty = !existingDoc.category || existingDoc.category === '';
+          const isTypeUpgrade   = existingDoc.type === 'Lainnya' && doc.type && doc.type !== 'Lainnya';
 
-          const author = isAuthorEmpty ? (doc.author || existingDoc.author) : existingDoc.author;
-          const year   = isYearEmpty   ? (doc.year   || existingDoc.year)   : existingDoc.year;
-          const type   = isTypeUpgrade ? doc.type : existingDoc.type;
+          const author   = isAuthorEmpty   ? (doc.author   || existingDoc.author)   : existingDoc.author;
+          const year     = isYearEmpty     ? (doc.year     || existingDoc.year)     : existingDoc.year;
+          const category = isCategoryEmpty ? (doc.category || existingDoc.category) : existingDoc.category;
+          const type     = isTypeUpgrade   ? doc.type : existingDoc.type;
 
-          const changed = author !== existingDoc.author || year !== existingDoc.year || type !== existingDoc.type;
+          const changed =
+            author !== existingDoc.author ||
+            year !== existingDoc.year ||
+            category !== existingDoc.category ||
+            type !== existingDoc.type;
 
           if (changed) {
             await asyncDb.run(
-              `UPDATE documents SET author = ?, year = ?, type = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
-              [author, year, type, existingDoc.id]
+              `UPDATE documents SET author = ?, year = ?, category = ?, type = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+              [author, year, category, type, existingDoc.id]
             );
             results.updated++;
           } else {
@@ -186,11 +182,10 @@ async function insertDocuments(db, documents) {
           continue;
         }
 
-        // Jika benar-benar data baru, lakukan INSERT
         await asyncDb.run(
-          `INSERT INTO documents (title, link, description, content, type, author, year) 
-           VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-          [doc.title, cleanLink, doc.description || '', '', doc.type || 'Lainnya', doc.author || '', doc.year || '']
+          `INSERT INTO documents (title, link, description, content, category, type, author, year) 
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+          [doc.title, cleanLink, '', '', doc.category || '', doc.type || 'Lainnya', doc.author || '', doc.year || '']
         );
 
         results.inserted++;
@@ -205,7 +200,6 @@ async function insertDocuments(db, documents) {
   return results;
 }
 
-// Search documents dengan filter, pagination, dan dukungan pencarian multi-kata (urutan bebas)
 async function searchDocumentsWithFTS(db, query, typeFilter, page = 1, limit = 10, sortBy = 'relevance') {
   try {
     const safeLimit = Math.min(Math.max(parseInt(limit) || 10, 1), 50);
@@ -216,7 +210,6 @@ async function searchDocumentsWithFTS(db, query, typeFilter, page = 1, limit = 1
     let whereClauses = [];
     const cleanQuery = query ? query.trim() : '';
 
-    // 1. Logika Pencarian Multi-Kata (urutan bebas, cocok untuk nama penulis terbalik "Belakang, Depan")
     if (cleanQuery !== '') {
       const words = cleanQuery
         .split(/\s+/)
@@ -226,13 +219,12 @@ async function searchDocumentsWithFTS(db, query, typeFilter, page = 1, limit = 1
       const wordConditions = words.map((word) => {
         params.push(`%${word}%`);
         const idx = params.length;
-        return `(title ILIKE $${idx} OR author ILIKE $${idx} OR description ILIKE $${idx})`;
+        return `(title ILIKE $${idx} OR author ILIKE $${idx} OR category ILIKE $${idx})`;
       });
 
       whereClauses.push(`(${wordConditions.join(' AND ')})`);
     }
 
-    // 2. Logika Filter Tipe
     if (typeFilter && typeFilter !== 'all') {
       params.push(typeFilter);
       whereClauses.push(`type = $${params.length}`);
@@ -240,12 +232,10 @@ async function searchDocumentsWithFTS(db, query, typeFilter, page = 1, limit = 1
 
     const whereSql = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
 
-    // 3. Hitung Total Data
     const countSql = `SELECT COUNT(*) as total FROM documents ${whereSql}`;
     const countRes = await db.query(countSql, params);
     const total = parseInt(countRes.rows[0].total);
 
-    // 4. Tentukan Urutan (Sort)
     const typePriority = `(CASE WHEN type = 'Skripsi' THEN 1 WHEN type = 'Tesis' THEN 2 WHEN type = 'Disertasi' THEN 3 ELSE 4 END)`;
 
     let orderBy = `ORDER BY year DESC NULLS LAST, created_at DESC`;
@@ -259,7 +249,6 @@ async function searchDocumentsWithFTS(db, query, typeFilter, page = 1, limit = 1
       }
     }
 
-    // 5. Ambil Data dengan Limit & Offset
     params.push(safeLimit, offset);
     const dataSql = `
       SELECT id, title, link, description, category, type, author, year, created_at

@@ -2,20 +2,14 @@
  * enrich-from-list.js
  *
  * Scrape 9 halaman list doctype IDR, lalu:
- *   - Kalau link SUDAH ada di DB → UPDATE author, year, type (jika lebih spesifik)
+ *   - Kalau link SUDAH ada di DB → UPDATE author, year, type, category (jika masih kosong)
  *   - Kalau link BELUM ada di DB → INSERT sebagai record baru
- *
- * Cara pakai:
- *   node enrich-from-list.js            → upsert ke DB sesungguhnya
- *   node enrich-from-list.js --dry-run  → simulasi, tidak ada perubahan DB
  */
 
 require('dotenv').config();
 const axios   = require('axios');
 const cheerio = require('cheerio');
 const { initConnection, promisifyDb } = require('./database');
-
-// ─── CONFIG ────────────────────────────────────────────────────────────────
 
 const LIST_URLS = [
   { url: 'https://idr.uin-antasari.ac.id/view/doctype/thesis.html',               type: 'Tesis' },
@@ -33,13 +27,9 @@ const DELAY_BETWEEN_PAGES_MS = 1500;
 const BAR_WIDTH = 30;
 const USER_AGENT = 'Mozilla/5.0 (compatible; IDR-ListEnricher/1.0)';
 
-// ─── HELPERS ───────────────────────────────────────────────────────────────
-
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
-
 function pad(n, w) { return String(n).padStart(w, ' '); }
 
-/** Progress bar — overwrite baris yang sama setiap item */
 function renderProgress(current, total, stats) {
   const filled = Math.round((current / total) * BAR_WIDTH);
   const bar    = '█'.repeat(filled) + '░'.repeat(BAR_WIDTH - filled);
@@ -50,8 +40,6 @@ function renderProgress(current, total, stats) {
     `  ✓${stats.inserted} ↑${stats.updated} ○${stats.skipped} ✗${stats.error}   `
   );
 }
-
-// ─── PARSER ────────────────────────────────────────────────────────────────
 
 function parseListPage(html, baseUrl, type) {
   const $ = cheerio.load(html);
@@ -67,16 +55,13 @@ function parseListPage(html, baseUrl, type) {
     if (!link.startsWith('http')) {
       try { link = new URL(link, baseUrl).href; } catch { return; }
     }
-    // Normalisasi URL agar tidak bentrok dengan format /id/eprint/
     link = link.replace('/id/eprint/', '/');
     if (!link.includes('uin-antasari.ac.id')) return;
 
-    // Title: di dalam <a><em>...</em></a>
     let title = ($anchor.find('em').text() || $anchor.text())
       .trim()
       .replace(/^[\u201c\u201d"]+|[\u201c\u201d"]+$/g, '');
       
-    // Tangani struktur E-Prints rusak
     if (!title || title === ')' || title === '(' || title.length < 3) {
       let fullText = $el.text().replace(/\s+/g, ' ').trim();
       const authorText = $el.find('span.person_name').text();
@@ -90,24 +75,25 @@ function parseListPage(html, baseUrl, type) {
       if (!title) title = "Dokumen Tanpa Judul";
     }
 
-    // Author: dukung multiple authors yang terpisah elemen
     let authors = [];
     $el.find('span.person_name').each((_, span) => {
       authors.push($(span).text().trim());
     });
     const author = authors.length > 0 ? authors.join('; ') : null;
 
-    // Year: cari pola (YYYY) di teks lengkap elemen
-    const yearMatch = $el.text().match(/\((\d{4})\)/);
+    const fullText = $el.text().replace(/\s+/g, ' ').trim();
+    const yearMatch = fullText.match(/\((\d{4})\)/);
     const year = yearMatch ? yearMatch[1] : null;
 
-    items.push({ link, title, author, year, type });
+    // Ekstrak Fakultas/Pascasarjana dari tanda kurung siku [...]
+    const facultyMatch = fullText.match(/\[(Fakultas[^\]]+|Pascasarjana[^\]]*)\]/i);
+    const category = facultyMatch ? facultyMatch[1].trim() : null;
+
+    items.push({ link, title, author, year, type, category });
   });
 
   return items;
 }
-
-// ─── MAIN ──────────────────────────────────────────────────────────────────
 
 async function main() {
   const isDryRun = process.argv.includes('--dry-run');
@@ -126,7 +112,6 @@ async function main() {
   const db      = initConnection();
   const asyncDb = promisifyDb(db);
 
-  // FASE 1 — Scrape halaman list
   console.log('── FASE 1: Scraping halaman list ────────────────────────\n');
 
   const allItems = [];
@@ -158,7 +143,6 @@ async function main() {
     if (p < LIST_URLS.length - 1) await delay(DELAY_BETWEEN_PAGES_MS);
   }
 
-  // Deduplikasi dari hasil scrape
   const seen   = new Set();
   const unique = allItems.filter(({ link }) => {
     if (seen.has(link)) return false;
@@ -170,15 +154,15 @@ async function main() {
   console.log(`  Total terkumpul  : ${allItems.length.toLocaleString()}`);
   console.log(`  Setelah deduplikasi : ${unique.length.toLocaleString()} item unik\n`);
 
-  // DRY RUN
   if (isDryRun) {
     console.log('── [DRY RUN] 5 sampel item yang akan diproses ──────────\n');
     unique.slice(0, 5).forEach((item, i) => {
       console.log(`  ${i + 1}. ${item.link}`);
-      console.log(`     title  : ${item.title}`);
-      console.log(`     author : ${item.author || '-'}`);
-      console.log(`     year   : ${item.year   || '-'}`);
-      console.log(`     type   : ${item.type}`);
+      console.log(`     title    : ${item.title}`);
+      console.log(`     author   : ${item.author   || '-'}`);
+      console.log(`     year     : ${item.year     || '-'}`);
+      console.log(`     type     : ${item.type}`);
+      console.log(`     fakultas : ${item.category || '-'}`);
       console.log('');
     });
     console.log('  Jalankan tanpa --dry-run untuk proses sesungguhnya.\n');
@@ -186,7 +170,6 @@ async function main() {
     return;
   }
 
-  // FASE 2 — Upsert ke database
   console.log('── FASE 2: Upsert ke database ───────────────────────────');
   console.log('   ✓ = INSERT baru   ↑ = UPDATE   ○ = tidak berubah   ✗ = error\n');
 
@@ -200,23 +183,24 @@ async function main() {
 
     try {
       const existing = await asyncDb.get(
-        `SELECT id, title, author, year, type FROM documents WHERE link = $1`,
+        `SELECT id, title, author, year, type, category FROM documents WHERE link = $1`,
         [item.link]
       );
 
       if (!existing) {
         await asyncDb.run(
-          `INSERT INTO documents (title, link, type, author, year)
-          VALUES ($1, $2, $3, $4, $5)`,
-          [item.title, item.link, item.type, item.author || '', item.year || '']
+          `INSERT INTO documents (title, link, type, category, author, year)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [item.title, item.link, item.type, item.category || '', item.author || '', item.year || '']
         );
         stats.inserted++;
       } else {
-        const authorEmpty = !existing.author || existing.author === '' || existing.author === 'Penulis Tidak Diketahui';
-        const yearEmpty   = !existing.year   || existing.year === '';
-        const typeUpgrade = existing.type === 'Lainnya' && item.type !== 'Lainnya';
+        const authorEmpty   = !existing.author   || existing.author === '' || existing.author === 'Penulis Tidak Diketahui';
+        const yearEmpty     = !existing.year     || existing.year === '';
+        const categoryEmpty = !existing.category || existing.category === '';
+        const typeUpgrade   = existing.type === 'Lainnya' && item.type !== 'Lainnya';
 
-        if (authorEmpty || yearEmpty || typeUpgrade) {
+        if (authorEmpty || yearEmpty || categoryEmpty || typeUpgrade) {
           let updates = [];
           let params = [];
           let pIdx = 1;
@@ -228,6 +212,10 @@ async function main() {
           if (yearEmpty && item.year) {
             updates.push(`year = $${pIdx++}`);
             params.push(item.year);
+          }
+          if (categoryEmpty && item.category) {
+            updates.push(`category = $${pIdx++}`);
+            params.push(item.category);
           }
           if (typeUpgrade && item.type) {
             updates.push(`type = $${pIdx++}`);

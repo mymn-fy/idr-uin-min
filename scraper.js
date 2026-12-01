@@ -22,7 +22,7 @@ function normalizeEprintsLink(rawUrl) {
 }
 
 /**
- * Scrape halaman web dan ekstrak data judul, link, dan deskripsi
+ * Scrape halaman web dan ekstrak data judul, link, fakultas, penulis, dan tahun
  */
 async function scrapePage(url) {
   try {
@@ -30,7 +30,6 @@ async function scrapePage(url) {
       throw new Error(`URL tidak valid atau bukan domain idr.uin-antasari.ac.id: ${url}`);
     }
 
-    // Timeout dinaikkan ke 30 detik untuk halaman daftar yang besar
     const response = await axios.get(url, {
       timeout: 30000,
       headers: {
@@ -46,7 +45,6 @@ async function scrapePage(url) {
     
     if (eprintsType) {
       const docTitle = $('meta[name="eprints.title"]').attr('content') || $('meta[name="DC.title"]').attr('content') || $('h1').text().trim();
-      const docAbstract = $('meta[name="eprints.abstract"]').attr('content') || $('meta[name="DC.description"]').attr('content') || '';
       const docAuthor = $('meta[name="eprints.creators_name"]').attr('content') || $('meta[name="DC.creator"]').attr('content') || '';
       const docDate = $('meta[name="eprints.date"]').attr('content') || $('meta[name="DC.date"]').attr('content') || '';
       const docYear = docDate ? docDate.substring(0, 4) : '';
@@ -55,14 +53,15 @@ async function scrapePage(url) {
       results.push({
         title: docTitle,
         link: cleanLink,
-        description: docAbstract.slice(0, 200),
+        description: '',
+        category: '',
         type: 'Lainnya',
         author: docAuthor,
         year: docYear
       });
     }
 
-    // 2. Halaman daftar kategori (diselaraskan dengan parser enrich-from-list.js)
+    // 2. Halaman daftar kategori
     const listItems = $('.ep_view_content p, .ep_view_page p');
     
     if (listItems.length > 0) {
@@ -90,7 +89,6 @@ async function scrapePage(url) {
         const fullText = $element.text().replace(/\s+/g, ' ').trim();
 
         if (title && link) {
-          // Ambil semua nama penulis dari span.person_name jika tersedia
           const authors = [];
           $element.find('span.person_name').each((_, span) => {
             authors.push($(span).text().trim());
@@ -104,10 +102,15 @@ async function scrapePage(url) {
           const yearMatch = fullText.match(/\((\d{4})\)/);
           const year = yearMatch ? yearMatch[1] : '';
 
+          // Ekstrak nama Fakultas atau Pascasarjana di dalam kurung siku [...]
+          const facultyMatch = fullText.match(/\[(Fakultas[^\]]+|Pascasarjana[^\]]*)\]/i);
+          const faculty = facultyMatch ? facultyMatch[1].trim() : '';
+
           results.push({
             title: title,
             link: link,
-            description: fullText.slice(0, 200),
+            description: '',
+            category: faculty,
             type: 'Lainnya',
             author: author || 'Penulis Tidak Diketahui',
             year: year
@@ -116,7 +119,6 @@ async function scrapePage(url) {
       });
     }
 
-    // Filter ketat hanya hostname kampus
     const filtered = results.filter((item) => {
       return isUinUrl(item.link) && item.title.length > 2;
     });
@@ -130,9 +132,6 @@ async function scrapePage(url) {
   }
 }
 
-/**
- * Scrape multiple pages dengan delay antar request
- */
 async function scrapeMultiple(urls, delayMs = 1000) {
   const allResults = [];
 
@@ -154,9 +153,6 @@ async function scrapeMultiple(urls, delayMs = 1000) {
   return allResults;
 }
 
-/**
- * Crawl website otomatis dengan mengikuti link internal
- */
 async function crawlWebsite(startUrl, maxPages = 20, delayMs = 1000) {
   const visited = new Set();
   const queued = new Set([normalizeEprintsLink(startUrl)]);

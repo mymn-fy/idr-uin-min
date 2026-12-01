@@ -126,8 +126,8 @@ body {
   top: 0;
   left: 0;
   width: var(--sidebar-width);
-  height: 100vh; /* Fallback untuk browser lawas */
-  height: 100dvh; /* Memperbaiki isu terpotong pada mobile akibat dynamic bar */
+  height: 100vh;
+  height: 100dvh;
   background-color: var(--bg-sidebar);
   border-right: 1px solid var(--border-color);
   display: flex;
@@ -136,7 +136,6 @@ body {
   transition:
     width 0.35s cubic-bezier(0.4, 0, 0.2, 1),
     transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
-  /* Hapus overflow hidden agar tooltip tidak terpotong */
   overflow: visible;
 }
 
@@ -400,7 +399,6 @@ body {
   display: none;
 }
 
-/* Tooltip for collapsed sidebar */
 .sidebar.collapsed .nav-item {
   justify-content: center;
   padding-left: 0;
@@ -481,7 +479,6 @@ body {
   margin: 0;
 }
 
-/* FIX: Footer area saat collapsed */
 .sidebar.collapsed .sidebar-footer {
   display: flex;
   flex-direction: column;
@@ -898,10 +895,9 @@ body {
   text-align: center;
   outline: none;
   transition: all 0.2s ease;
-  -moz-appearance: textfield; /* Sembunyikan panah atas-bawah (spinners) di Firefox */
+  -moz-appearance: textfield;
 }
 
-/* Sembunyikan panah atas-bawah (spinners) di Chrome/Safari */
 .page-input::-webkit-outer-spin-button,
 .page-input::-webkit-inner-spin-button {
   -webkit-appearance: none;
@@ -1109,6 +1105,42 @@ body {
   color: var(--text-muted);
 }
 
+/* Kapsul Fakultas di bawah nama penulis */
+.result-faculty {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: -2px;
+  margin-bottom: 6px;
+}
+
+.result-faculty-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  background: var(--surface-hover);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-color);
+  transition: all 0.2s ease;
+}
+
+.result-card:hover .result-faculty-badge {
+  background: var(--accent-light);
+  color: var(--accent);
+  border-color: var(--accent-ring);
+}
+
+.result-faculty-badge .material-symbols-rounded {
+  font-size: 15px;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
 .result-description {
   font-size: 14px;
   line-height: 1.6;
@@ -1277,8 +1309,10 @@ body {
   color: var(--text-secondary);
 }
 
-.modal-chip svg {
+.modal-chip svg,
+.modal-chip .material-symbols-rounded {
   color: var(--text-muted);
+  font-size: 16px;
 }
 
 .modal-sticky-footer {
@@ -1321,8 +1355,8 @@ body {
   font-family:
     "Amiri", "Traditional Arabic", "Geeza Pro", "Noto Naskh Arabic",
     "Droid Arabic Naskh", serif;
-  font-size: 1.4em; /* Ukuran dibesarkan sedikit karena font Arab bawaan biasanya kecil */
-  font-weight: 200 !important; /* Memaksa teks Arab menjadi reguler/tipis secara mutlak */
+  font-size: 1.4em;
+  font-weight: 200 !important;
   line-height: 1.6;
   unicode-bidi: isolate;
 }
@@ -1666,21 +1700,18 @@ body.font-aref .result-title .arabic-text {
     z-index: 20;
   }
 
-  /* Buat tombol dropdown jadi lebar penuh di mobile agar mudah ditekan */
   .custom-select-trigger {
     width: 100%;
     justify-content: space-between;
   }
 
-  /* Dropdown menu jadi lebar penuh juga */
   .custom-select-dropdown {
     width: 100%;
     left: 0;
     right: 0;
-    position: absolute; /* Tetap absolute agar melayang di atas kartu */
+    position: absolute;
   }
 
-  /* Mencegah kartu hasil pencarian "balapan" z-index dengan dropdown */
   .result-card {
     position: relative;
     z-index: 1;
@@ -1695,13 +1726,10 @@ body.font-aref .result-title .arabic-text {
     margin-top: 20px;
   }
 
-  /* 2. Sembunyikan tulisan "Sebelumnya" & "Selanjutnya" */
-  /* Kita menargetkan span yang BUKAN merupakan ikon */
   .page-btn span:not(.material-symbols-rounded) {
     display: none;
   }
 
-  /* 3. Atur tombol agar jadi kotak yang rapi untuk ikon saja */
   .page-btn {
     min-width: 44px;
     height: 44px;
@@ -1714,18 +1742,16 @@ body.font-aref .result-title .arabic-text {
     border: 1px solid var(--border-color);
   }
 
-  /* 4. Atur urutan agar: [Panah Kiri] [Angka] [Panah Kanan] */
   #prevPage {
-    order: -1; /* Pindah ke paling kiri */
+    order: -1;
   }
 
   #pageNumbers {
-    order: 0; /* Tetap di tengah */
+    order: 0;
     display: flex;
     gap: 4px;
   }
 
-  /* Penyesuaian jarak input agar lebih rapat di layar HP */
   .page-jump-wrapper {
     margin: 0 2px;
     padding: 0;
@@ -1736,10 +1762,9 @@ body.font-aref .result-title .arabic-text {
   }
 
   #nextPage {
-    order: 1; /* Pindah ke paling kanan */
+    order: 1;
   }
 
-  /* 5. Perkecil sedikit angka halaman agar tidak terlalu lebar */
   .page-number {
     min-width: 36px;
     height: 36px;
@@ -1749,7 +1774,6 @@ body.font-aref .result-title .arabic-text {
     padding: 0;
   }
 
-  /* Penyesuaian modal khusus layar mobile */
   .document-modal {
     padding: 12px;
   }
@@ -1808,7 +1832,6 @@ body.font-aref .result-title .arabic-text {
   display: none;
 }
 
-/* Toggle button floating */
 .sidebar.collapsed .sidebar-toggle {
   position: absolute;
   right: -14px;
@@ -1829,7 +1852,6 @@ body.font-aref .result-title .arabic-text {
   transform: translateY(-50%) rotate(180deg) scale(1.1);
 }
 
-/* Nav items center properly */
 .sidebar.collapsed .nav-item {
   justify-content: center;
   padding: 10px 0;
@@ -1848,7 +1870,6 @@ body.font-aref .result-title .arabic-text {
   display: none;
 }
 
-/* Tooltip (hanya jika BUKAN expand-on-hover) */
 .sidebar.collapsed:not(.expand-hover) .nav-item,
 .sidebar.collapsed:not(.expand-hover) .sync-btn,
 .sidebar.collapsed:not(.expand-hover) .logo {
@@ -1887,7 +1908,6 @@ body.font-aref .result-title .arabic-text {
   left: calc(100% + 8px);
 }
 
-/* Footer fix */
 .sidebar.collapsed .sync-btn {
   justify-content: center;
   padding: 10px 0;
@@ -1904,7 +1924,6 @@ body.font-aref .result-title .arabic-text {
   display: none;
 }
 
-/* Sembunyikan control menu saat collapsed */
 .sidebar.collapsed .control-menu {
   display: none;
 }
@@ -1922,7 +1941,6 @@ body.font-aref .result-title .arabic-text {
   width: var(--sidebar-width);
 }
 
-/* Show hidden elements on hover */
 .sidebar.collapsed.expand-hover:hover .logo-text {
   display: flex;
 }
@@ -1947,7 +1965,6 @@ body.font-aref .result-title .arabic-text {
   display: block;
 }
 
-/* Restore layout on hover */
 .sidebar.collapsed.expand-hover:hover .sidebar-header {
   justify-content: space-between;
   padding: 20px 16px;
@@ -1979,7 +1996,6 @@ body.font-aref .result-title .arabic-text {
   display: block;
 }
 
-/* Hilangkan tooltip di mode expand-hover */
 .sidebar.collapsed.expand-hover .nav-item::after {
   display: none !important;
 }
@@ -2105,7 +2121,6 @@ body.font-aref .result-title .arabic-text {
   transform: scale(1);
 }
 
-/* Hover effect saja: icon scale + warna */
 .sidebar.collapsed .nav-item:hover {
   background: rgba(255, 255, 255, 0.06);
 }
@@ -2119,7 +2134,6 @@ body.font-aref .result-title .arabic-text {
   color: var(--accent);
 }
 
-/* FIX: Sidebar nav items - selalu terang karena sidebar selalu gelap */
 .nav-item {
   color: #a1a1aa !important;
 }
@@ -2139,7 +2153,6 @@ body.font-aref .result-title .arabic-text {
   color: #a5b4fc !important;
 }
 
-/* Hover icon juga jadi terang */
 .nav-item:hover .nav-icon {
   color: #ffffff !important;
 }
@@ -2148,7 +2161,6 @@ body.font-aref .result-title .arabic-text {
   color: #818cf8 !important;
 }
 
-/* Label & badge tetap terlihat */
 .nav-label {
   color: #71717a !important;
 }
@@ -2163,7 +2175,6 @@ body.font-aref .result-title .arabic-text {
   background: rgba(99, 102, 241, 0.2) !important;
 }
 
-/* EXPANDED: Sembunyikan tombol toggle, tampilkan control menu */
 .sidebar:not(.collapsed) .sidebar-toggle {
   display: none !important;
 }
@@ -2172,7 +2183,6 @@ body.font-aref .result-title .arabic-text {
   display: block !important;
 }
 
-/* COLLAPSED: Tampilkan tombol toggle floating, sembunyikan control menu */
 .sidebar.collapsed .sidebar-toggle {
   display: flex !important;
   position: absolute;
@@ -2450,7 +2460,6 @@ body.font-aref .result-title .arabic-text {
   color: var(--accent);
 }
 
-/* Mobile: dropdown full width */
 @media (max-width: 768px) {
   .filter-dropdown {
     position: fixed;
@@ -2476,13 +2485,11 @@ body.font-aref .result-title .arabic-text {
     transform: translateY(0);
   }
 
-  /* Overlay gelap saat dropdown terbuka */
   .filter-dropdown-overlay {
     position: fixed;
     inset: 0;
     background: rgba(0, 0, 0, 0.5);
-    z-index: 90; /* di bawah sidebar (100) */
-    z-index: 49; /* Di bawah top-header (50) agar filter dropdown tidak tertutup */
+    z-index: 49;
     opacity: 0;
     visibility: hidden;
     transition: all 0.3s ease;
@@ -2493,7 +2500,6 @@ body.font-aref .result-title .arabic-text {
     visibility: visible;
   }
 
-  /* Handle area (garis di atas dropdown) */
   .filter-dropdown::before {
     content: "";
     display: block;
@@ -2505,7 +2511,6 @@ body.font-aref .result-title .arabic-text {
     opacity: 0.6;
   }
 
-  /* Spacing list yang lebih lega di mobile */
   .filter-dropdown-header {
     padding: 16px 20px 12px;
     font-size: 16px;
@@ -2538,7 +2543,6 @@ body.font-aref .result-title .arabic-text {
   align-items: center;
   gap: 12px;
   flex: 1;
-  /* Hapus max-width atau ganti jadi 100% */
   max-width: 100%;
   width: 100%;
 }
@@ -2548,10 +2552,9 @@ body.font-aref .result-title .arabic-text {
   flex: 1;
   display: flex;
   align-items: center;
-  min-width: 0; /* Penting: biar flex item bisa shrink */
+  min-width: 0;
 }
 
-/* Mobile: filter button tetap visible */
 @media (max-width: 768px) {
   .header-left {
     gap: 8px;
@@ -2566,6 +2569,6 @@ body.font-aref .result-title .arabic-text {
   }
 
   #searchInput {
-    font-size: 16px; /* Prevent zoom on iOS */
+    font-size: 16px;
   }
 }
