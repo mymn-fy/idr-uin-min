@@ -205,7 +205,7 @@ async function insertDocuments(db, documents) {
   return results;
 }
 
-// Search documents dengan filter & pagination
+// Search documents dengan filter, pagination, dan dukungan pencarian multi-kata (urutan bebas)
 async function searchDocumentsWithFTS(db, query, typeFilter, page = 1, limit = 10, sortBy = 'relevance') {
   try {
     const safeLimit = Math.min(Math.max(parseInt(limit) || 10, 1), 50);
@@ -216,11 +216,23 @@ async function searchDocumentsWithFTS(db, query, typeFilter, page = 1, limit = 1
     let whereClauses = [];
     const cleanQuery = query ? query.trim() : '';
 
+    // 1. Logika Pencarian Multi-Kata (urutan bebas, cocok untuk nama penulis terbalik "Belakang, Depan")
     if (cleanQuery !== '') {
-      params.push(`%${cleanQuery}%`);
-      whereClauses.push(`(title ILIKE $${params.length} OR description ILIKE $${params.length} OR author ILIKE $${params.length})`);
+      const words = cleanQuery
+        .split(/\s+/)
+        .filter(Boolean)
+        .map(w => w.replace(/[%_\\]/g, '\\$&'));
+
+      const wordConditions = words.map((word) => {
+        params.push(`%${word}%`);
+        const idx = params.length;
+        return `(title ILIKE $${idx} OR author ILIKE $${idx} OR description ILIKE $${idx})`;
+      });
+
+      whereClauses.push(`(${wordConditions.join(' AND ')})`);
     }
 
+    // 2. Logika Filter Tipe
     if (typeFilter && typeFilter !== 'all') {
       params.push(typeFilter);
       whereClauses.push(`type = $${params.length}`);
@@ -228,21 +240,26 @@ async function searchDocumentsWithFTS(db, query, typeFilter, page = 1, limit = 1
 
     const whereSql = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
 
+    // 3. Hitung Total Data
     const countSql = `SELECT COUNT(*) as total FROM documents ${whereSql}`;
     const countRes = await db.query(countSql, params);
     const total = parseInt(countRes.rows[0].total);
 
+    // 4. Tentukan Urutan (Sort)
     const typePriority = `(CASE WHEN type = 'Skripsi' THEN 1 WHEN type = 'Tesis' THEN 2 WHEN type = 'Disertasi' THEN 3 ELSE 4 END)`;
 
     let orderBy = `ORDER BY year DESC NULLS LAST, created_at DESC`;
     if (sortBy === 'relevance') {
       if (cleanQuery !== '') {
-        orderBy = `ORDER BY (CASE WHEN title ILIKE $1 THEN 1 ELSE 2 END), ${typePriority}, created_at DESC`;
+        params.push(`%${cleanQuery.replace(/[%_\\]/g, '\\$&')}%`);
+        const fullPhraseIdx = params.length;
+        orderBy = `ORDER BY (CASE WHEN title ILIKE $${fullPhraseIdx} OR author ILIKE $${fullPhraseIdx} THEN 1 ELSE 2 END), ${typePriority}, created_at DESC`;
       } else {
         orderBy = `ORDER BY ${typePriority}, created_at DESC`;
       }
     }
 
+    // 5. Ambil Data dengan Limit & Offset
     params.push(safeLimit, offset);
     const dataSql = `
       SELECT id, title, link, description, category, type, author, year, created_at
