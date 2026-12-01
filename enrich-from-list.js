@@ -5,8 +5,6 @@
  *   - Kalau link SUDAH ada di DB → UPDATE author, year, type (jika lebih spesifik)
  *   - Kalau link BELUM ada di DB → INSERT sebagai record baru
  *
- * Script ini aman dijalankan berulang kali — tidak akan duplikat data.
- *
  * Cara pakai:
  *   node enrich-from-list.js            → upsert ke DB sesungguhnya
  *   node enrich-from-list.js --dry-run  → simulasi, tidak ada perubahan DB
@@ -20,7 +18,7 @@ const { initConnection, promisifyDb } = require('./database');
 // ─── CONFIG ────────────────────────────────────────────────────────────────
 
 const LIST_URLS = [
-    { url: 'https://idr.uin-antasari.ac.id/view/doctype/thesis.html',               type: 'Tesis' },
+  { url: 'https://idr.uin-antasari.ac.id/view/doctype/thesis.html',               type: 'Tesis' },
   { url: 'https://idr.uin-antasari.ac.id/view/doctype/skripsi.html',              type: 'Skripsi' },
   { url: 'https://idr.uin-antasari.ac.id/view/doctype/article.html',              type: 'Artikel' },
   { url: 'https://idr.uin-antasari.ac.id/view/doctype/monograph.html',            type: 'Monografi' },
@@ -55,21 +53,6 @@ function renderProgress(current, total, stats) {
 
 // ─── PARSER ────────────────────────────────────────────────────────────────
 
-/**
- * Parse semua item dari satu halaman list EPrints.
- *
- * Struktur HTML aktual IDR:
- *   <div class="ep_view_page ep_view_page_view_doctype">
- *     <p>
- *       <span class="person_name">Khoiri, Afif</span>
- *       " (2026) "
- *       <a href="https://idr.uin-antasari.ac.id/30794/">
- *         <em>Judul Dokumen.</em>
- *       </a>
- *       " Skripsi, Syariah. "
- *     </p>
- *   </div>
- */
 function parseListPage(html, baseUrl, type) {
   const $ = cheerio.load(html);
   const items = [];
@@ -84,6 +67,8 @@ function parseListPage(html, baseUrl, type) {
     if (!link.startsWith('http')) {
       try { link = new URL(link, baseUrl).href; } catch { return; }
     }
+    // Normalisasi URL agar tidak bentrok dengan format /id/eprint/
+    link = link.replace('/id/eprint/', '/');
     if (!link.includes('uin-antasari.ac.id')) return;
 
     // Title: di dalam <a><em>...</em></a>
@@ -91,7 +76,7 @@ function parseListPage(html, baseUrl, type) {
       .trim()
       .replace(/^[\u201c\u201d"]+|[\u201c\u201d"]+$/g, '');
       
-    // Tangani struktur E-Prints rusak (contoh: <a>)</a> Antasari Press...)
+    // Tangani struktur E-Prints rusak
     if (!title || title === ')' || title === '(' || title.length < 3) {
       let fullText = $el.text().replace(/\s+/g, ' ').trim();
       const authorText = $el.find('span.person_name').text();
@@ -122,80 +107,6 @@ function parseListPage(html, baseUrl, type) {
   return items;
 }
 
-// ─── UPSERT ────────────────────────────────────────────────────────────────
-
-/**
- * Upsert satu item ke database.
- *
- * Strategi:
- *   - INSERT baru jika link belum ada.
- *   - Jika link sudah ada, UPDATE hanya field yang masih kosong/lebih umum:
- *       • author  → update jika DB kosong / 'Penulis Tidak Diketahui'
- *       • year    → update jika DB kosong
- *       • type    → update jika DB = 'Lainnya' dan data baru lebih spesifik
- *
- * Menggunakan PostgreSQL ON CONFLICT untuk atomicity.
- *
- * @returns {'inserted'|'updated'|'skipped'|'error'}
- */
-async function upsertItem(asyncDb, item) {
-  try {
-    // Pakai ON CONFLICT untuk atomic upsert
-    // Pada CONFLICT (link sudah ada), kita hanya update field yang:
-    //   - author: jika EXCLUDED.author tidak null DAN (DB null/kosong/unknown)
-    //   - year  : jika EXCLUDED.year tidak null DAN DB null/kosong
-    //   - type  : jika DB masih 'Lainnya' DAN type baru lebih spesifik
-    const result = await asyncDb.run(
-      `INSERT INTO documents (title, link, type, author, year)
-       VALUES ($1, $2, $3, $4, $5)
-       ON CONFLICT (link) DO UPDATE SET
-         title  = CASE
-                    WHEN documents.title IS NULL OR documents.title = ''
-                    THEN EXCLUDED.title
-                    ELSE documents.title
-                  END,
-         author = CASE
-                    WHEN EXCLUDED.author IS NOT NULL
-                     AND (documents.author IS NULL
-                          OR documents.author = ''
-                          OR documents.author = 'Penulis Tidak Diketahui')
-                    THEN EXCLUDED.author
-                    ELSE documents.author
-                  END,
-         year   = CASE
-                    WHEN EXCLUDED.year IS NOT NULL
-                     AND (documents.year IS NULL OR documents.year = '')
-                    THEN EXCLUDED.year
-                    ELSE documents.year
-                  END,
-         type   = CASE
-                    WHEN documents.type = 'Lainnya' AND EXCLUDED.type <> 'Lainnya'
-                    THEN EXCLUDED.type
-                    ELSE documents.type
-                  END,
-         updated_at = CASE
-                    WHEN (EXCLUDED.author IS NOT NULL
-                          AND (documents.author IS NULL OR documents.author = '' OR documents.author = 'Penulis Tidak Diketahui'))
-                      OR (EXCLUDED.year IS NOT NULL AND (documents.year IS NULL OR documents.year = ''))
-                      OR (documents.type = 'Lainnya' AND EXCLUDED.type <> 'Lainnya')
-                    THEN CURRENT_TIMESTAMP
-                    ELSE documents.updated_at
-                  END
-       RETURNING (xmax = 0) AS is_insert,
-                 (xmax <> 0 AND updated_at = CURRENT_TIMESTAMP) AS is_update`,
-      [item.title, item.link, item.type, item.author, item.year]
-    );
-
-    // xmax = 0 artinya INSERT baru; xmax != 0 artinya row lama yang di-UPDATE
-    // Kita deteksi via kolom returning
-    const row = result._raw; // lihat catatan di bawah
-    return 'inserted'; // fallback — kita gunakan pendekatan sederhana di bawah
-
-  } catch (err) {
-    return 'error';
-  }
-}
-
 // ─── MAIN ──────────────────────────────────────────────────────────────────
 
 async function main() {
@@ -215,10 +126,7 @@ async function main() {
   const db      = initConnection();
   const asyncDb = promisifyDb(db);
 
-  // ══════════════════════════════════════════════════════════════════════
   // FASE 1 — Scrape halaman list
-  // ══════════════════════════════════════════════════════════════════════
-
   console.log('── FASE 1: Scraping halaman list ────────────────────────\n');
 
   const allItems = [];
@@ -250,7 +158,7 @@ async function main() {
     if (p < LIST_URLS.length - 1) await delay(DELAY_BETWEEN_PAGES_MS);
   }
 
-  // Deduplikasi dari hasil scrape (satu link bisa muncul di dua halaman)
+  // Deduplikasi dari hasil scrape
   const seen   = new Set();
   const unique = allItems.filter(({ link }) => {
     if (seen.has(link)) return false;
@@ -262,10 +170,7 @@ async function main() {
   console.log(`  Total terkumpul  : ${allItems.length.toLocaleString()}`);
   console.log(`  Setelah deduplikasi : ${unique.length.toLocaleString()} item unik\n`);
 
-  // ══════════════════════════════════════════════════════════════════════
   // DRY RUN
-  // ══════════════════════════════════════════════════════════════════════
-
   if (isDryRun) {
     console.log('── [DRY RUN] 5 sampel item yang akan diproses ──────────\n');
     unique.slice(0, 5).forEach((item, i) => {
@@ -281,10 +186,7 @@ async function main() {
     return;
   }
 
-  // ══════════════════════════════════════════════════════════════════════
   // FASE 2 — Upsert ke database
-  // ══════════════════════════════════════════════════════════════════════
-
   console.log('── FASE 2: Upsert ke database ───────────────────────────');
   console.log('   ✓ = INSERT baru   ↑ = UPDATE   ○ = tidak berubah   ✗ = error\n');
 
@@ -297,23 +199,19 @@ async function main() {
     const item = unique[i];
 
     try {
-      // Cek apakah link sudah ada
       const existing = await asyncDb.get(
         `SELECT id, title, author, year, type FROM documents WHERE link = $1`,
         [item.link]
       );
 
       if (!existing) {
-        // ── INSERT baru ─────────────────────────────────────────────────
         await asyncDb.run(
           `INSERT INTO documents (title, link, type, author, year)
-           VALUES ($1, $2, $3, $4, $5)`,
+          VALUES ($1, $2, $3, $4, $5)`,
           [item.title, item.link, item.type, item.author || '', item.year || '']
         );
         stats.inserted++;
-
       } else {
-        // ── UPDATE jika ada field yang perlu dilengkapi ─────────────────
         const authorEmpty = !existing.author || existing.author === '' || existing.author === 'Penulis Tidak Diketahui';
         const yearEmpty   = !existing.year   || existing.year === '';
         const typeUpgrade = existing.type === 'Lainnya' && item.type !== 'Lainnya';
@@ -349,10 +247,8 @@ async function main() {
           stats.skipped++;
         }
       }
-
     } catch (err) {
       stats.error++;
-      // Log error pertama agar mudah dilacak jika terjadi masalah koneksi DB
       if (stats.error === 1) {
         console.log(`\n\n[DEBUG ERROR] Gagal eksekusi DB: ${err.message}`);
       }
@@ -362,10 +258,6 @@ async function main() {
   }
 
   process.stdout.write('\n\n');
-
-  // ══════════════════════════════════════════════════════════════════════
-  // RINGKASAN
-  // ══════════════════════════════════════════════════════════════════════
 
   console.log('╔════════════════════════════════════════════════════════╗');
   console.log('║  SELESAI                                               ║');

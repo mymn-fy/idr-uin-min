@@ -16,6 +16,11 @@ function isUinUrl(rawUrl) {
   }
 }
 
+// Normalisasi link EPrints agar seragam (menghapus /id/eprint/)
+function normalizeEprintsLink(rawUrl) {
+  return rawUrl.replace('/id/eprint/', '/');
+}
+
 /**
  * Scrape halaman web dan ekstrak data judul, link, dan deskripsi
  */
@@ -45,10 +50,11 @@ async function scrapePage(url) {
       const docAuthor = $('meta[name="eprints.creators_name"]').attr('content') || $('meta[name="DC.creator"]').attr('content') || '';
       const docDate = $('meta[name="eprints.date"]').attr('content') || $('meta[name="DC.date"]').attr('content') || '';
       const docYear = docDate ? docDate.substring(0, 4) : '';
+      const cleanLink = normalizeEprintsLink(url);
       
       results.push({
         title: docTitle,
-        link: url,
+        link: cleanLink,
         description: docAbstract.slice(0, 200),
         type: 'Lainnya',
         author: docAuthor,
@@ -74,6 +80,7 @@ async function scrapePage(url) {
             return;
           }
         }
+        link = normalizeEprintsLink(link);
 
         let title = ($link.find('em').text() || $link.text())
           .trim()
@@ -152,8 +159,8 @@ async function scrapeMultiple(urls, delayMs = 1000) {
  */
 async function crawlWebsite(startUrl, maxPages = 20, delayMs = 1000) {
   const visited = new Set();
-  const queued = new Set([startUrl]);
-  const queue = [startUrl];
+  const queued = new Set([normalizeEprintsLink(startUrl)]);
+  const queue = [normalizeEprintsLink(startUrl)];
   const allResults = [];
   const extractedLinks = new Set();
   
@@ -167,7 +174,7 @@ async function crawlWebsite(startUrl, maxPages = 20, delayMs = 1000) {
     try {
       const urlObj = new URL(currentUrl);
       urlObj.hash = ''; 
-      normalizedUrl = urlObj.href;
+      normalizedUrl = normalizeEprintsLink(urlObj.href);
     } catch {
       continue;
     }
@@ -191,7 +198,7 @@ async function crawlWebsite(startUrl, maxPages = 20, delayMs = 1000) {
         try {
           const iUrlObj = new URL(item.link);
           iUrlObj.hash = '';
-          itemUrl = iUrlObj.href;
+          itemUrl = normalizeEprintsLink(iUrlObj.href);
         } catch {
           continue;
         }
@@ -201,9 +208,9 @@ async function crawlWebsite(startUrl, maxPages = 20, delayMs = 1000) {
           queue.push(itemUrl);
         }
         
-        if (!extractedLinks.has(item.link)) {
-          extractedLinks.add(item.link);
-          allResults.push(item);
+        if (!extractedLinks.has(itemUrl)) {
+          extractedLinks.add(itemUrl);
+          allResults.push({ ...item, link: itemUrl });
         }
       }
     }
@@ -217,5 +224,6 @@ module.exports = {
   scrapePage,
   scrapeMultiple,
   delay,
-  crawlWebsite
+  crawlWebsite,
+  normalizeEprintsLink
 };

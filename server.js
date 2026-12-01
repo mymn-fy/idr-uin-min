@@ -161,7 +161,7 @@ app.post('/api/crawl', requireSecret, async (req, res) => {
   }
 });
 
-// Vercel Cron Job Endpoint (DILINDUNGI & TIPE OTOMATIS)
+// Vercel Cron Job Endpoint (Hanya memproses dokumen BARU yang belum ada di DB)
 app.get('/api/cron/crawl', requireSecret, async (req, res) => {
   try {
     const targets = [
@@ -176,23 +176,41 @@ app.get('/api/cron/crawl', requireSecret, async (req, res) => {
       { url: 'https://idr.uin-antasari.ac.id/view/doctype/other.html', type: 'Lainnya' },
     ];
     
-    console.log(`⏳ Menjalankan Vercel Cron Job untuk ${targets.length} kategori utama...`);
+    // 1. Ambil semua link yang sudah ada di DB dalam 1 query cepat
+    const existingLinks = await db_module.getExistingLinks(db);
+    console.log(`📦 Total dokumen saat ini di DB: ${existingLinks.size}`);
     
-    const crawlResults = [];
+    const newItemsOnly = [];
+
     for (const t of targets) {
       const items = await scrapePage(t.url);
       if (!items.error && Array.isArray(items)) {
-        // Tempelkan tipe dokumen sesuai URL sumbernya!
-        crawlResults.push(...items.map((item) => ({ ...item, type: t.type })));
+        // 2. Saring HANYA dokumen yang link-nya BELUM ada di database
+        const freshItems = items
+          .filter((item) => !existingLinks.has(item.link))
+          .map((item) => ({ ...item, type: t.type }));
+
+        newItemsOnly.push(...freshItems);
       } else {
         console.warn(`⚠️ Gagal scrape kategori ${t.type} (${t.url}):`, items.message || 'Unknown error');
       }
     }
 
-    const insertResults = await db_module.insertDocuments(db, crawlResults);
+    // 3. Kalau tidak ada dokumen baru, langsung berhenti tanpa membebani DB
+    if (newItemsOnly.length === 0) {
+      console.log('✨ Tidak ada dokumen baru hari ini. Cron selesai.');
+      return res.json({
+        success: true,
+        message: 'Tidak ada dokumen baru',
+        database: { inserted: 0, skipped: existingLinks.size }
+      });
+    }
+
+    // 4. Simpan HANYA dokumen-dokumen baru
+    const insertResults = await db_module.insertDocuments(db, newItemsOnly);
     
-    console.log(`✅ Cron Selesai: ${insertResults.inserted} baru, ${insertResults.updated} diperbarui, ${insertResults.duplicates} duplikat.`);
-    res.json({ success: true, database: insertResults });
+    console.log(`✅ Cron Selesai: ${insertResults.inserted} dokumen baru disimpan.`);
+    res.json({ success: true, newItemsFound: newItemsOnly.length, database: insertResults });
   } catch (error) {
     console.error('Cron error:', error);
     res.status(500).json({ error: 'Terjadi kesalahan saat menjalankan cron' });

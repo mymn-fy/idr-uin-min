@@ -103,6 +103,17 @@ async function insertSampleData(db) {
   }
 }
 
+// Ambil semua link yang sudah terdaftar dalam satu kali query cepat (untuk Cron hemat kuota)
+async function getExistingLinks(db) {
+  try {
+    const res = await db.query('SELECT link FROM documents');
+    return new Set(res.rows.map((row) => row.link));
+  } catch (error) {
+    console.error('❌ Error fetching existing links:', error);
+    return new Set();
+  }
+}
+
 async function documentExists(db, link) {
   const asyncDb = promisifyDb(db);
   try {
@@ -114,7 +125,7 @@ async function documentExists(db, link) {
   }
 }
 
-// Insert multiple documents (batch insert) - DIPERBAIKI
+// Insert multiple documents (batch insert)
 async function insertDocuments(db, documents) {
   const asyncDb = promisifyDb(db);
   
@@ -144,14 +155,15 @@ async function insertDocuments(db, documents) {
           continue;
         }
 
+        const cleanLink = doc.link.replace('/id/eprint/', '/');
+
         // Cek apakah link sudah ada
         const existingDoc = await asyncDb.get(
           'SELECT id, type, author, year FROM documents WHERE link = ?', 
-          [doc.link]
+          [cleanLink]
         );
 
         if (existingDoc) {
-          // Hanya lengkapi kolom yang kosong atau upgrade tipe dari 'Lainnya'
           const isAuthorEmpty = !existingDoc.author || existingDoc.author === '' || existingDoc.author === 'Penulis Tidak Diketahui';
           const isYearEmpty = !existingDoc.year || existingDoc.year === '';
           const isTypeUpgrade = existingDoc.type === 'Lainnya' && doc.type && doc.type !== 'Lainnya';
@@ -160,7 +172,6 @@ async function insertDocuments(db, documents) {
           const year   = isYearEmpty   ? (doc.year   || existingDoc.year)   : existingDoc.year;
           const type   = isTypeUpgrade ? doc.type : existingDoc.type;
 
-          // Cek apakah benar-benar ada perubahan nilai
           const changed = author !== existingDoc.author || year !== existingDoc.year || type !== existingDoc.type;
 
           if (changed) {
@@ -179,7 +190,7 @@ async function insertDocuments(db, documents) {
         await asyncDb.run(
           `INSERT INTO documents (title, link, description, content, type, author, year) 
            VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-          [doc.title, doc.link, doc.description || '', '', doc.type || 'Lainnya', doc.author || '', doc.year || '']
+          [doc.title, cleanLink, doc.description || '', '', doc.type || 'Lainnya', doc.author || '', doc.year || '']
         );
 
         results.inserted++;
@@ -205,13 +216,11 @@ async function searchDocumentsWithFTS(db, query, typeFilter, page = 1, limit = 1
     let whereClauses = [];
     const cleanQuery = query ? query.trim() : '';
 
-    // 1. Logika Pencarian (Query) - abaikan kolom content karena selalu kosong
     if (cleanQuery !== '') {
       params.push(`%${cleanQuery}%`);
       whereClauses.push(`(title ILIKE $${params.length} OR description ILIKE $${params.length} OR author ILIKE $${params.length})`);
     }
 
-    // 2. Logika Filter Tipe
     if (typeFilter && typeFilter !== 'all') {
       params.push(typeFilter);
       whereClauses.push(`type = $${params.length}`);
@@ -219,12 +228,10 @@ async function searchDocumentsWithFTS(db, query, typeFilter, page = 1, limit = 1
 
     const whereSql = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
 
-    // 3. Hitung Total Data
     const countSql = `SELECT COUNT(*) as total FROM documents ${whereSql}`;
     const countRes = await db.query(countSql, params);
     const total = parseInt(countRes.rows[0].total);
 
-    // 4. Tentukan Urutan (Sort)
     const typePriority = `(CASE WHEN type = 'Skripsi' THEN 1 WHEN type = 'Tesis' THEN 2 WHEN type = 'Disertasi' THEN 3 ELSE 4 END)`;
 
     let orderBy = `ORDER BY year DESC NULLS LAST, created_at DESC`;
@@ -236,7 +243,6 @@ async function searchDocumentsWithFTS(db, query, typeFilter, page = 1, limit = 1
       }
     }
 
-    // 5. Ambil Data dengan Limit & Offset
     params.push(safeLimit, offset);
     const dataSql = `
       SELECT id, title, link, description, category, type, author, year, created_at
@@ -318,6 +324,7 @@ module.exports = {
   initConnection,
   initDatabase,
   insertSampleData,
+  getExistingLinks,
   documentExists,
   insertDocuments,
   searchDocumentsWithFTS,
