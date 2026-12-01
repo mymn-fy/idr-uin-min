@@ -51,16 +51,26 @@ app.get('/', (req, res) => {
 app.get('/search', async (req, res) => {
   try {
     const query = req.query.q || '';
-    const type = req.query.type || req.query.category || 'all'; 
+    const type = req.query.type || 'all';
+    const requestedCategory = req.query.category;
+    const category = typeof requestedCategory === 'string' ? requestedCategory.trim() : 'all';
     const page = parseInt(req.query.page) || 1;
     const limit = Math.min(parseInt(req.query.limit) || 10, 50);
     const sort = req.query.sort || 'newest';
     
+    if (requestedCategory !== undefined && typeof requestedCategory !== 'string') {
+      return res.status(400).json({ error: 'Parameter category harus berupa teks' });
+    }
+
+    if (sort !== 'newest') {
+      return res.status(400).json({ error: 'Parameter sort hanya mendukung newest' });
+    }
+
     if (page < 1 || limit < 1) {
       return res.status(400).json({ error: 'Parameter page dan limit harus bernilai positif' });
     }
     
-    const searchData = await db_module.searchDocumentsWithFTS(db, query, type, page, limit, sort);
+    const searchData = await db_module.searchDocumentsWithFTS(db, query, type, page, limit, category);
     
     res.json({
       results: searchData.results,

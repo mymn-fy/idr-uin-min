@@ -168,6 +168,7 @@ const state = {
   isLoading: false,
   error: null,
   sortBy: 'newest',
+  selectedCategory: 'all',
   selectedType: 'all'
 };
 
@@ -416,10 +417,10 @@ sortFilterTrigger.addEventListener('click', toggleSortDropdown);
 
 sortFilterOptions.forEach(option => {
   option.addEventListener('click', () => {
-    const value = option.dataset.value;
+    const category = option.dataset.category;
     const label = option.querySelector('span:last-child').textContent;
     
-    state.sortBy = value;
+    state.selectedCategory = category;
     state.page = 1;
     
     sortFilterValue.textContent = label;
@@ -498,7 +499,7 @@ async function search() {
 
   try {
     const response = await fetch(
-      `/search?q=${encodeURIComponent(state.query)}&type=${encodeURIComponent(state.selectedType)}&page=${state.page}&sort=${state.sortBy}`
+      `/search?q=${encodeURIComponent(state.query)}&type=${encodeURIComponent(state.selectedType)}&page=${state.page}&sort=${state.sortBy}&category=${encodeURIComponent(state.selectedCategory)}`
     );
 
     if (!response.ok) {
@@ -553,7 +554,10 @@ function renderResults() {
 
   if (state.results.length === 0) {
     noResultsDiv.style.display = 'flex';
-    resultInfoDiv.textContent = '';
+    resultInfoDiv.style.color = 'var(--text-secondary)';
+    resultInfoDiv.innerHTML = state.selectedCategory !== 'all'
+      ? `Menampilkan <strong>0</strong> dokumen pada <strong>${escapeHtml(state.selectedCategory)}</strong>`
+      : '';
     paginationDiv.style.display = 'none';
     return;
   }
@@ -561,12 +565,16 @@ function renderResults() {
   noResultsDiv.style.display = 'none';
   resultInfoDiv.style.color = 'var(--text-secondary)';
 
+  const categoryInfo = state.selectedCategory !== 'all'
+    ? ` pada <strong>${escapeHtml(state.selectedCategory)}</strong>`
+    : '';
+
   if (state.query) {
-    resultInfoDiv.innerHTML = `Ditemukan <strong>${state.total}</strong> hasil untuk "<strong>${escapeHtml(state.query)}</strong>"`;
+    resultInfoDiv.innerHTML = `Ditemukan <strong>${state.total}</strong> hasil untuk "<strong>${escapeHtml(state.query)}</strong>"${categoryInfo}`;
   } else if (state.selectedType !== 'all') {
-    resultInfoDiv.innerHTML = `Menampilkan <strong>${state.total}</strong> dokumen <strong>${escapeHtml(state.selectedType)}</strong>`;
+    resultInfoDiv.innerHTML = `Menampilkan <strong>${state.total}</strong> dokumen <strong>${escapeHtml(state.selectedType)}</strong>${categoryInfo}`;
   } else {
-    resultInfoDiv.innerHTML = `Menampilkan <strong>${state.total}</strong> dokumen`;
+    resultInfoDiv.innerHTML = `Menampilkan <strong>${state.total}</strong> dokumen${categoryInfo}`;
   }
 
   state.results.forEach((result) => {
@@ -939,13 +947,6 @@ document.addEventListener('click', (e) => {
 // Initialization
 // ========================================
 
-function initSortDisplay() {
-  const sortFilterValue = document.querySelector('.custom-select-value');
-  if (sortFilterValue && state.sortBy === 'newest') {
-    sortFilterValue.textContent = 'Paling Baru';
-  }
-}
-
 function handleMobileDropdown() {
   const isMobile = window.innerWidth <= 768;
   const headerLeft = document.querySelector('.header-left');
@@ -964,7 +965,6 @@ function handleMobileDropdown() {
 window.addEventListener('DOMContentLoaded', () => {
   initTheme();
   initSidebarMode();
-  initSortDisplay();
   initFontMode();
   initFontToggleBtn();
   handleMobileDropdown();

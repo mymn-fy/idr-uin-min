@@ -200,7 +200,7 @@ async function insertDocuments(db, documents) {
   return results;
 }
 
-async function searchDocumentsWithFTS(db, query, typeFilter, page = 1, limit = 10, sortBy = 'relevance') {
+async function searchDocumentsWithFTS(db, query, typeFilter, page = 1, limit = 10, categoryFilter = 'all') {
   try {
     const safeLimit = Math.min(Math.max(parseInt(limit) || 10, 1), 50);
     const safePage = Math.max(parseInt(page) || 1, 1);
@@ -230,24 +230,20 @@ async function searchDocumentsWithFTS(db, query, typeFilter, page = 1, limit = 1
       whereClauses.push(`type = $${params.length}`);
     }
 
+    const cleanCategory = typeof categoryFilter === 'string' ? categoryFilter.trim() : '';
+    if (cleanCategory && cleanCategory.toLowerCase() !== 'all') {
+      const escapedCategory = cleanCategory.replace(/[%_\\]/g, '\\$&');
+      params.push(`%${escapedCategory}%`);
+      whereClauses.push(`category ILIKE $${params.length}`);
+    }
+
     const whereSql = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
 
     const countSql = `SELECT COUNT(*) as total FROM documents ${whereSql}`;
     const countRes = await db.query(countSql, params);
     const total = parseInt(countRes.rows[0].total);
 
-    const typePriority = `(CASE WHEN type = 'Skripsi' THEN 1 WHEN type = 'Tesis' THEN 2 WHEN type = 'Disertasi' THEN 3 ELSE 4 END)`;
-
-    let orderBy = `ORDER BY year DESC NULLS LAST, created_at DESC`;
-    if (sortBy === 'relevance') {
-      if (cleanQuery !== '') {
-        params.push(`%${cleanQuery.replace(/[%_\\]/g, '\\$&')}%`);
-        const fullPhraseIdx = params.length;
-        orderBy = `ORDER BY (CASE WHEN title ILIKE $${fullPhraseIdx} OR author ILIKE $${fullPhraseIdx} THEN 1 ELSE 2 END), ${typePriority}, created_at DESC`;
-      } else {
-        orderBy = `ORDER BY ${typePriority}, created_at DESC`;
-      }
-    }
+    const orderBy = `ORDER BY year DESC NULLS LAST, created_at DESC`;
 
     params.push(safeLimit, offset);
     const dataSql = `
