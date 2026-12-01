@@ -37,45 +37,23 @@
   <!-- Sidebar -->
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-header">
-  <a href="/" class="logo" data-label="Beranda" target="_self">
-  <img src="/logo-uin.png" alt="IDR UIN Antasari" class="logo-img">
-  <div class="logo-text">
-    <span class="logo-title">IDR UIN</span>
-    <span class="logo-subtitle">Antasari</span>
-  </div>
-</a>
-  
-  <div class="sidebar-controls">
-    <button class="sidebar-toggle desktop-only" id="sidebarToggle" aria-label="Toggle sidebar" title="Perluas / Perkecil Sidebar">
-      <span class="material-symbols-rounded">chevron_left</span>
-    </button>
-    
-    <!-- Control Menu -->
-    <div class="control-menu desktop-only" id="controlMenu">
-      <button class="control-menu-btn" id="controlMenuBtn" aria-label="Sidebar control">
-        <span class="material-symbols-rounded">expand_more</span>
-      </button>
-      <div class="control-menu-panel" id="controlMenuPanel">
-        <div class="control-menu-header">Sidebar control</div>
-        <label class="control-option">
-          <input type="radio" name="sidebarMode" value="expanded">
-          <span class="control-radio"></span>
-          <span class="control-label">Expanded</span>
-        </label>
-        <label class="control-option">
-          <input type="radio" name="sidebarMode" value="collapsed">
-          <span class="control-radio"></span>
-          <span class="control-label">Collapsed</span>
-        </label>
-        <label class="control-option">
-          <input type="radio" name="sidebarMode" value="expandOnHover">
-          <span class="control-radio"></span>
-          <span class="control-label">Expand on hover</span>
-        </label>
+      <a href="/" class="logo" id="sidebarLogoBtn" data-label="Buka sidebar" target="_self">
+        <div class="logo-brand-wrap">
+          <img src="/logo-uin.png" alt="IDR UIN Antasari" class="logo-img">
+          <span class="material-symbols-rounded logo-open-icon">left_panel_open</span>
+        </div>
+        <div class="logo-text">
+          <span class="logo-title">IDR UIN</span>
+          <span class="logo-subtitle">Antasari</span>
+        </div>
+      </a>
+
+      <div class="sidebar-controls">
+        <button class="sidebar-close-btn desktop-only" id="sidebarCloseBtn" aria-label="Tutup sidebar" title="Tutup sidebar">
+          <span class="material-symbols-rounded">left_panel_close</span>
+        </button>
       </div>
     </div>
-  </div>
-</div>
 
     <nav class="sidebar-nav">
       <div class="nav-section">
