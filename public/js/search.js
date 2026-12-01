@@ -12,6 +12,9 @@ const paginationDiv = document.getElementById('pagination');
 const prevPageBtn = document.getElementById('prevPage');
 const nextPageBtn = document.getElementById('nextPage');
 const pageNumbersDiv = document.getElementById('pageNumbers');
+const infiniteLoader = document.getElementById('infiniteLoader');
+const infiniteEnd = document.getElementById('infiniteEnd');
+const scrollSentinel = document.getElementById('scrollSentinel');
 const sidebar = document.getElementById('sidebar');
 const sidebarLogoBtn = document.getElementById('sidebarLogoBtn');
 const sidebarCloseBtn = document.getElementById('sidebarCloseBtn');
@@ -166,13 +169,17 @@ const state = {
   total: 0,
   results: [],
   isLoading: false,
+  isLoadingMore: false,
   error: null,
   sortBy: 'newest',
+  viewMode: 'pagination',
   selectedCategory: 'all',
   selectedType: 'all'
 };
 
 let debounceTimer;
+let activeSearchRequest = 0;
+let infiniteScrollObserver;
 
 // ========================================
 // Theme & Font Management
@@ -392,6 +399,37 @@ const sortFilterTrigger = document.getElementById('sortFilterTrigger');
 const sortFilterDropdown = document.getElementById('sortFilterDropdown');
 const sortFilterOptions = document.querySelectorAll('.custom-select-option');
 const sortFilterValue = sortFilterTrigger.querySelector('.custom-select-value');
+const viewModeButtons = document.querySelectorAll('.view-mode-btn');
+
+function updateViewModeButtons() {
+  viewModeButtons.forEach(button => {
+    const isActive = button.dataset.mode === state.viewMode;
+    button.classList.toggle('active', isActive);
+    button.setAttribute('aria-pressed', String(isActive));
+  });
+}
+
+function initViewMode() {
+  const savedMode = localStorage.getItem('viewMode');
+  state.viewMode = savedMode === 'pagination' || savedMode === 'infinite'
+    ? savedMode
+    : window.innerWidth <= 768 ? 'infinite' : 'pagination';
+  updateViewModeButtons();
+}
+
+function setViewMode(mode) {
+  if (mode !== 'pagination' && mode !== 'infinite') return;
+
+  state.viewMode = mode;
+  localStorage.setItem('viewMode', mode);
+  state.page = 1;
+  state.results = [];
+  state.total = 0;
+  state.totalPages = 1;
+  state.error = null;
+  updateViewModeButtons();
+  search(false);
+}
 
 function toggleSortDropdown(e) {
   e.stopPropagation();
@@ -429,6 +467,12 @@ sortFilterOptions.forEach(option => {
     
     closeSortDropdown();
     search();
+  });
+});
+
+viewModeButtons.forEach(button => {
+  button.addEventListener('click', () => {
+    setViewMode(button.dataset.mode);
   });
 });
 
@@ -492,10 +536,30 @@ themeToggle.addEventListener('click', toggleTheme);
 // ========================================
 // Search
 // ========================================
-async function search() {
-  state.isLoading = true;
-  state.error = null;
-  renderAll();
+async function search(append = false) {
+  if (append && (
+    state.viewMode !== 'infinite' ||
+    state.isLoading ||
+    state.isLoadingMore ||
+    state.page > state.totalPages
+  )) {
+    return;
+  }
+
+  const requestId = ++activeSearchRequest;
+  const requestedPage = state.page;
+  let appendedResults = null;
+  let requestSucceeded = false;
+
+  if (append) {
+    state.isLoadingMore = true;
+    renderPagination();
+  } else {
+    state.isLoading = true;
+    state.isLoadingMore = false;
+    state.error = null;
+    renderAll();
+  }
 
   try {
     const response = await fetch(
@@ -507,58 +571,93 @@ async function search() {
     }
 
     const data = await response.json();
-    state.results = data.results || [];
+    if (requestId !== activeSearchRequest) return;
+
+    const newResults = Array.isArray(data.results) ? data.results : [];
     state.total = data.total || 0;
     state.totalPages = data.totalPages || 0;
+
+    if (append) {
+      const seenLinks = new Set(state.results.map(result => result.link));
+      appendedResults = newResults.filter(result => {
+        if (seenLinks.has(result.link)) return false;
+        seenLinks.add(result.link);
+        return true;
+      });
+      state.results = [...state.results, ...appendedResults];
+    } else {
+      state.results = newResults;
+    }
+    requestSucceeded = true;
   } catch (error) {
+    if (requestId !== activeSearchRequest) return;
+
     console.error('Search error:', error);
-    state.error = 'Terjadi kesalahan saat mencari. Silakan coba lagi.';
-    state.results = [];
-    state.total = 0;
-    state.totalPages = 0;
-    showToast(state.error, 'error');
+    const message = 'Terjadi kesalahan saat mencari. Silakan coba lagi.';
+    if (append) {
+      state.page = Math.max(1, requestedPage - 1);
+      appendedResults = [];
+    } else {
+      state.error = message;
+      state.results = [];
+      state.total = 0;
+      state.totalPages = 0;
+    }
+    showToast(message, 'error');
   } finally {
-    state.isLoading = false;
-    renderAll();
+    if (requestId !== activeSearchRequest) return;
+
+    if (append) {
+      state.isLoadingMore = false;
+    } else {
+      state.isLoading = false;
+    }
+
+    renderAll(appendedResults);
+    if (!append && state.viewMode === 'pagination' && requestedPage > 1) {
+      resultsDiv.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    if (requestSucceeded && infiniteScrollObserver && state.viewMode === 'infinite') {
+      infiniteScrollObserver.unobserve(scrollSentinel);
+      infiniteScrollObserver.observe(scrollSentinel);
+    }
   }
 }
 
 // ========================================
 // Rendering
 // ========================================
-function renderAll() {
-  renderResults();
+function renderAll(appendedResults = null) {
+  renderResults(appendedResults);
   renderPagination();
 }
 
-function renderResults() {
-  resultsDiv.innerHTML = '';
-
+function renderResults(appendedResults = null) {
   if (state.isLoading) {
+    resultsDiv.innerHTML = '';
     loadingDiv.style.display = 'block';
     noResultsDiv.style.display = 'none';
     resultInfoDiv.textContent = '';
-    paginationDiv.style.display = 'none';
     return;
   }
 
   loadingDiv.style.display = 'none';
 
   if (state.error) {
+    resultsDiv.innerHTML = '';
     noResultsDiv.style.display = 'none';
     resultInfoDiv.textContent = state.error;
     resultInfoDiv.style.color = '#ef4444';
-    paginationDiv.style.display = 'none';
     return;
   }
 
   if (state.results.length === 0) {
+    resultsDiv.innerHTML = '';
     noResultsDiv.style.display = 'flex';
     resultInfoDiv.style.color = 'var(--text-secondary)';
     resultInfoDiv.innerHTML = state.selectedCategory !== 'all'
       ? `Menampilkan <strong>0</strong> dokumen pada <strong>${escapeHtml(state.selectedCategory)}</strong>`
       : '';
-    paginationDiv.style.display = 'none';
     return;
   }
 
@@ -577,69 +676,94 @@ function renderResults() {
     resultInfoDiv.innerHTML = `Menampilkan <strong>${state.total}</strong> dokumen${categoryInfo}`;
   }
 
-  state.results.forEach((result) => {
-    const card = document.createElement('div');
-    card.className = 'result-card';
-    card.dataset.link = result.link;
-
-    const typeKey = getTypeKey(result.type);
-    const badgeClass = `result-badge--${typeKey}`;
-    const typeColor = getTypeColor(result.type);
-
-    const cleanTitle = fixTypos(result.title);
-    const cleanDesc = fixTypos(result.description);
-    const cleanContent = fixTypos(result.content);
-
-    const metaItems = [];
-    if (result.author) {
-      metaItems.push(`<span class="result-meta-item"><span class="material-symbols-rounded">person</span> ${escapeHtml(formatAuthorNames(result.author))}</span>`);
-    }
-    if (result.year) {
-      metaItems.push(`<span class="result-meta-item"><span class="material-symbols-rounded">calendar_today</span> ${escapeHtml(result.year)}</span>`);
-    }
-    const metaHtml = metaItems.length ? `<div class="result-meta">${metaItems.join('')}</div>` : '';
-
-    // Kapsul Fakultas tepat di bawah nama penulis & tahun
-    const cleanCategory = result.category ? result.category.trim() : '';
-    const facultyHtml = cleanCategory
-      ? `<div class="result-faculty"><span class="result-faculty-badge"><span class="material-symbols-rounded">account_balance</span>${escapeHtml(cleanCategory)}</span></div>`
-      : '';
-
-    const descDir = getTextDirection(cleanDesc);
-    const descHtml = cleanDesc 
-      ? `<div class="result-description" dir="${descDir}">${wrapArabic(highlightQuery(cleanDesc, state.query))}</div>` 
-      : '';
-      
-    const contentDir = getTextDirection(cleanContent);
-    const contentHtml = cleanContent 
-      ? `<div class="result-content" dir="${contentDir}">${wrapArabic(highlightQuery(cleanContent, state.query))}</div>` 
-      : '';
-
-    card.style.setProperty('--type-color', typeColor);
-
-    card.innerHTML = `
-      <div class="result-header">
-        <h3 class="result-title">${formatTitle(cleanTitle)}</h3>
-        ${result.type ? `<span class="result-badge ${badgeClass}">${escapeHtml(result.type)}</span>` : ''}
-      </div>
-      <a href="${escapeHtml(result.link)}" target="_blank" rel="noopener noreferrer" class="result-url">${escapeHtml(result.link)}</a>
-      ${metaHtml}
-      ${facultyHtml}
-      ${descHtml}
-      ${contentHtml}
-    `;
-
-    card.addEventListener('click', (e) => {
-      if (!e.target.closest('.result-url')) {
-        showDocumentModal(result);
-      }
+  if (appendedResults !== null) {
+    appendedResults.forEach(result => {
+      resultsDiv.appendChild(createResultCard(result));
     });
+    return;
+  }
 
-    resultsDiv.appendChild(card);
+  resultsDiv.innerHTML = '';
+  state.results.forEach(result => {
+    resultsDiv.appendChild(createResultCard(result));
   });
 }
 
+function createResultCard(result) {
+  const card = document.createElement('div');
+  card.className = 'result-card';
+  card.dataset.link = result.link;
+
+  const typeKey = getTypeKey(result.type);
+  const badgeClass = `result-badge--${typeKey}`;
+  const typeColor = getTypeColor(result.type);
+
+  const cleanTitle = fixTypos(result.title);
+  const cleanDesc = fixTypos(result.description);
+  const cleanContent = fixTypos(result.content);
+
+  const metaItems = [];
+  if (result.author) {
+    metaItems.push(`<span class="result-meta-item"><span class="material-symbols-rounded">person</span> ${escapeHtml(formatAuthorNames(result.author))}</span>`);
+  }
+  if (result.year) {
+    metaItems.push(`<span class="result-meta-item"><span class="material-symbols-rounded">calendar_today</span> ${escapeHtml(result.year)}</span>`);
+  }
+  const metaHtml = metaItems.length ? `<div class="result-meta">${metaItems.join('')}</div>` : '';
+
+  const cleanCategory = result.category ? result.category.trim() : '';
+  const facultyHtml = cleanCategory
+    ? `<div class="result-faculty"><span class="result-faculty-badge"><span class="material-symbols-rounded">account_balance</span>${escapeHtml(cleanCategory)}</span></div>`
+    : '';
+
+  const descDir = getTextDirection(cleanDesc);
+  const descHtml = cleanDesc
+    ? `<div class="result-description" dir="${descDir}">${wrapArabic(highlightQuery(cleanDesc, state.query))}</div>`
+    : '';
+
+  const contentDir = getTextDirection(cleanContent);
+  const contentHtml = cleanContent
+    ? `<div class="result-content" dir="${contentDir}">${wrapArabic(highlightQuery(cleanContent, state.query))}</div>`
+    : '';
+
+  card.style.setProperty('--type-color', typeColor);
+  card.innerHTML = `
+    <div class="result-header">
+      <h3 class="result-title">${formatTitle(cleanTitle)}</h3>
+      ${result.type ? `<span class="result-badge ${badgeClass}">${escapeHtml(result.type)}</span>` : ''}
+    </div>
+    <a href="${escapeHtml(result.link)}" target="_blank" rel="noopener noreferrer" class="result-url">${escapeHtml(result.link)}</a>
+    ${metaHtml}
+    ${facultyHtml}
+    ${descHtml}
+    ${contentHtml}
+  `;
+
+  card.addEventListener('click', (e) => {
+    if (!e.target.closest('.result-url')) {
+      showDocumentModal(result);
+    }
+  });
+
+  return card;
+}
+
 function renderPagination() {
+  if (state.viewMode === 'infinite') {
+    paginationDiv.style.display = 'none';
+    infiniteLoader.style.display = state.isLoadingMore ? 'flex' : 'none';
+    infiniteEnd.style.display = (
+      state.results.length > 0 &&
+      state.page >= state.totalPages &&
+      !state.isLoading &&
+      !state.isLoadingMore
+    ) ? 'block' : 'none';
+    return;
+  }
+
+  infiniteLoader.style.display = 'none';
+  infiniteEnd.style.display = 'none';
+
   if (state.totalPages <= 1 || state.isLoading || state.results.length === 0) {
     paginationDiv.style.display = 'none';
     return;
@@ -962,12 +1086,35 @@ function handleMobileDropdown() {
   }
 }
 
+function initInfiniteScroll() {
+  if (!scrollSentinel || !('IntersectionObserver' in window)) return;
+
+  infiniteScrollObserver = new IntersectionObserver((entries) => {
+    if (!entries.some(entry => entry.isIntersecting)) return;
+    if (
+      state.viewMode !== 'infinite' ||
+      state.isLoading ||
+      state.isLoadingMore ||
+      state.page >= state.totalPages
+    ) {
+      return;
+    }
+
+    state.page++;
+    search(true);
+  }, { rootMargin: '300px' });
+
+  infiniteScrollObserver.observe(scrollSentinel);
+}
+
 window.addEventListener('DOMContentLoaded', () => {
+  initViewMode();
   initTheme();
   initSidebarMode();
   initFontMode();
   initFontToggleBtn();
   handleMobileDropdown();
+  initInfiniteScroll();
   loadStatistics();
   if (window.innerWidth > 768) {
     searchInput.focus();

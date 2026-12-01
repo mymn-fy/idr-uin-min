@@ -296,6 +296,16 @@
               </div>
             </div>
           </div>
+          <div class="view-mode-toggle" id="viewModeToggle" role="group" aria-label="Mode tampilan daftar">
+            <button type="button" class="view-mode-btn" data-mode="pagination" title="Mode Per Halaman">
+              <span class="material-symbols-rounded">auto_stories</span>
+              <span class="view-mode-label">Halaman</span>
+            </button>
+            <button type="button" class="view-mode-btn" data-mode="infinite" title="Mode Infinite Scroll">
+              <span class="material-symbols-rounded">all_inclusive</span>
+              <span class="view-mode-label">Scroll</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -341,6 +351,14 @@
 
       <!-- Results -->
       <div id="results" class="results"></div>
+      <div id="infiniteLoader" class="infinite-loader" style="display: none;">
+        <div class="infinite-spinner"></div>
+        <span>Memuat dokumen berikutnya...</span>
+      </div>
+      <div id="infiniteEnd" class="infinite-end" style="display: none;">
+        Semua dokumen telah ditampilkan
+      </div>
+      <div id="scrollSentinel" class="scroll-sentinel" aria-hidden="true"></div>
 
       <!-- Empty State -->
       <div id="noResults" class="empty-state" style="display: none;">
