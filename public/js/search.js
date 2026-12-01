@@ -1005,7 +1005,7 @@ function toTitleCase(str) {
     'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 
     'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX',
     'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I',
-    'ST', 'SI', 'TI', 'KKN', 'PPL', 'SK', 'UU', 'KUA', 'DIY', 'KTP',
+    'ST', 'SI', 'TI', 'KKN', 'PPL', 'SK', 'UU', 'KUA', 'DIY', 'KTP', 'UMKM', 'BPJS', 'KKN', 'PPL', 'SK', 'UU', 'KUA', 'DIY',
     'SD', 'SMP', 'SMA', 'SMK', 'SMAK', 'TK', 'PAUD', 'MI', 'MTS', 'MTSN', 'MA', 'SDN', 'SMPN', 'SMAN', 'SMKN', 'MAN', 'MIN',
     'ITB', 'UGM', 'UI', 'UNAIR', 'UNPADM', 'UNSYIAH', 'UNDIP', 'IPB',
     'PhD', 'M.A.', 'M.SI', 'M.ENG', 'DR', 'PROF', 'ASSOC',
