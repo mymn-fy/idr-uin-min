@@ -764,11 +764,15 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
   margin-bottom: 16px;
   min-height: 36px;
 }
 
 .results-info {
+  flex: 1 1 auto;
+  min-width: 220px;
   font-size: 14px;
   font-weight: 500;
   color: var(--text-secondary);
@@ -783,6 +787,9 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  max-width: 100%;
 }
 
 .view-mode-toggle {
@@ -1786,19 +1793,19 @@ body.font-aref .result-title .arabic-text {
   .results-toolbar {
     flex-direction: column;
     align-items: stretch;
-    gap: 12px;
+    gap: 16px;
     z-index: 20;
   }
 
   .results-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 10px;
     width: 100%;
   }
 
   .results-actions > .custom-select {
-    flex: 1 1 calc(50% - 4px);
+    flex: 1 1 calc(50% - 5px);
   }
 
   .view-mode-toggle {
@@ -2120,7 +2127,8 @@ body.font-aref .result-title .arabic-text {
 .custom-select {
   position: relative;
   display: inline-block;
-  min-width: 160px;
+  width: auto;
+  max-width: 100%;
 }
 
 #deptFilterWrapper[hidden] {
@@ -2128,12 +2136,15 @@ body.font-aref .result-title .arabic-text {
 }
 
 .custom-select-trigger {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   height: 40px;
-  padding: 0 12px 0 14px;
+  min-width: 190px;
+  max-width: 260px;
+  padding: 0 14px;
+  box-sizing: border-box;
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
   background: var(--surface);
@@ -2143,8 +2154,21 @@ body.font-aref .result-title .arabic-text {
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s ease;
-  width: 100%;
-  min-width: 210px;
+}
+
+.custom-select-trigger .material-symbols-rounded {
+  flex-shrink: 0;
+}
+
+.custom-select-value,
+#deptFilterValue,
+#sortFilterValue {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
 }
 
 .custom-select-trigger:hover {
@@ -2271,12 +2295,6 @@ body.font-aref .result-title .arabic-text {
     max-width: calc(100vw - 24px);
   }
 
-  .custom-select-value {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
 }
 
 .logo-img {
