@@ -21,11 +21,7 @@
       </a>
 
       <div class="graph-heading">
-        <span class="graph-heading-icon material-symbols-rounded" aria-hidden="true">hub</span>
-        <div>
-          <h1>Knowledge Graph</h1>
-          <p id="graphCenterTitle">Jaringan dokumen terkait</p>
-        </div>
+        <h1 id="graphCenterTitle">Jaringan dokumen terkait</h1>
       </div>
 
       <div class="graph-toolbar">
@@ -47,6 +43,7 @@
     <main class="graph-layout">
       <section class="graph-stage" aria-label="Visualisasi jaringan dokumen">
         <div id="network" class="network-canvas"></div>
+        <div id="graphTooltip" class="graph-tooltip" role="tooltip" hidden></div>
         <div id="graphLoading" class="graph-state graph-loading" role="status">
           <span class="loading-orbit" aria-hidden="true"></span>
           <strong>Memetakan hubungan dokumen</strong>
@@ -67,7 +64,7 @@
         <div class="graph-stage-footer">
           <p class="graph-hint">
             <span class="material-symbols-rounded" aria-hidden="true">mouse</span>
-            Klik node untuk detail · klik dua kali untuk memperluas
+            Klik untuk detail · klik dua kali untuk jelajah
           </p>
         </div>
       </section>
@@ -79,13 +76,6 @@
             <h2>Detail dokumen</h2>
           </div>
           <span id="inspectorSimilarity" class="similarity-badge" hidden></span>
-        </div>
-
-        <div class="graph-legend inspector-legend">
-          <span class="legend-heading">Jurusan / Fakultas</span>
-          <div id="graphLegend" class="legend-items">
-            <span class="legend-center"><i></i>Pusat</span>
-          </div>
         </div>
 
         <div id="inspectorEmpty" class="inspector-empty">

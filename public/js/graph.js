@@ -10,7 +10,7 @@
     retryGraphBtn: document.getElementById('retryGraphBtn'),
     graphStatus: document.getElementById('graphStatus'),
     graphCenterTitle: document.getElementById('graphCenterTitle'),
-    graphLegend: document.getElementById('graphLegend'),
+    graphTooltip: document.getElementById('graphTooltip'),
     connectionLimit: document.getElementById('connectionLimit'),
     connectionLimitValue: document.getElementById('connectionLimitValue'),
     fitGraphBtn: document.getElementById('fitGraphBtn'),
@@ -31,16 +31,13 @@
     openIdrBtn: document.getElementById('openIdrBtn')
   };
 
-  const categoryPalette = [
-    '#69c5ff', '#bd9cff', '#55d6be', '#f4b860',
-    '#ff83aa', '#8bd17c', '#f08080', '#b8a1ff'
-  ];
   const nodeRecords = new Map();
   const edgeRecords = new Map();
   const expandedNodeIds = new Set();
   const params = new URLSearchParams(window.location.search);
   let currentCenterId = params.get('id');
   let selectedNodeId = null;
+  let hoveredNodeId = null;
   let network;
   let nodesData;
   let edgesData;
@@ -50,28 +47,21 @@
   function graphColors() {
     return currentTheme === 'dark'
       ? {
-          text: '#e6edf3',
-          muted: '#8b949e',
+            text: '#c9d1d9',
           background: '#0d1117',
-          edge: 'rgba(147, 161, 185, 0.22)',
-          edgeHover: 'rgba(164, 151, 255, 0.95)'
+            node: '#8b949e',
+            accent: '#58a6ff',
+            edge: 'rgba(139, 148, 158, 0.22)',
+            edgeHover: '#58a6ff'
         }
       : {
-          text: '#20283a',
-          muted: '#64708a',
-          background: '#f3f5fa',
-          edge: 'rgba(82, 94, 120, 0.25)',
-          edgeHover: 'rgba(101, 88, 217, 0.9)'
+            text: '#334155',
+            background: '#f8fafc',
+            node: '#64748b',
+            accent: '#4f46e5',
+            edge: 'rgba(100, 116, 139, 0.25)',
+            edgeHover: '#6366f1'
         };
-  }
-
-  function groupColor(node) {
-    const group = node.department || node.category || 'Belum diklasifikasikan';
-    let hash = 0;
-    for (const character of group) {
-      hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
-    }
-    return categoryPalette[hash % categoryPalette.length];
   }
 
   function connectedEdges(nodeId) {
@@ -83,70 +73,43 @@
   function toVisNode(node) {
     const colors = graphColors();
     const isCenter = Boolean(node.isCenter);
-    const departmentColor = groupColor(node);
-    const strongestEdge = connectedEdges(String(node.id))[0];
-    const title = [
-      node.fullTitle || node.label,
-      `${Number(node.similarity) || 0}% kemiripan`,
-      node.department ? `Jurusan: ${node.department}` : '',
-      strongestEdge?.sharedKeywords.length
-        ? `Kata kunci bersama: ${strongestEdge.sharedKeywords.join(', ')}`
-        : '',
-      strongestEdge?.sharedSubjects.length
-        ? `Subjek bersama: ${strongestEdge.sharedSubjects.join(', ')}`
-        : ''
-    ].filter(Boolean).join('\n');
+    const nodeId = String(node.id);
+    const isActive = nodeId === selectedNodeId || nodeId === hoveredNodeId;
 
     return {
-      id: String(node.id),
+      id: nodeId,
       label: node.label || node.fullTitle || '',
-      title,
-      shape: 'dot',
-      size: isCenter ? 31 : 14 + Math.min(20, (Number(node.similarity) || 0) * 0.18),
-      borderWidth: isCenter ? 5 : 2,
-      color: isCenter
-        ? {
-            background: '#927cff',
-            border: '#e3dcff',
-            highlight: { background: '#a796ff', border: '#ffffff' },
-            hover: { background: '#a796ff', border: '#ffffff' }
-          }
-        : {
-            background: departmentColor,
-            border: `${departmentColor}bb`,
-            highlight: { background: departmentColor, border: colors.text },
-            hover: { background: departmentColor, border: colors.text }
-          },
+      shape: 'icon',
+      icon: {
+        face: "'Material Symbols Rounded'",
+        code: 'menu_book',
+        size: isCenter ? 38 : 24,
+        weight: 400,
+        color: isCenter || isActive ? colors.accent : colors.node
+      },
       font: {
-        face: 'Inter, sans-serif',
+        face: 'Inter, system-ui, sans-serif',
         color: colors.text,
-        size: isCenter ? 12 : 10,
+        size: isCenter ? 12 : 11,
         bold: isCenter,
+        vadjust: 4,
         strokeWidth: 3,
         strokeColor: colors.background
       },
-      shadow: isCenter
-        ? { enabled: true, color: 'rgba(146, 124, 255, 0.55)', size: 25, x: 0, y: 0 }
-        : { enabled: true, color: 'rgba(0, 0, 0, 0.22)', size: 8, x: 0, y: 2 }
+      shadow: isActive && !isCenter
+        ? { enabled: true, color: `${colors.accent}55`, size: 5, x: 0, y: 0 }
+        : false
     };
   }
 
   function toVisEdge(edge) {
     const colors = graphColors();
-    const sharedKeywords = Array.isArray(edge.sharedKeywords) ? edge.sharedKeywords : [];
-    const sharedSubjects = Array.isArray(edge.sharedSubjects) ? edge.sharedSubjects : [];
-    const title = [
-      `Kemiripan: ${Number(edge.weight) || 0}%`,
-      `Kata kunci: ${sharedKeywords.join(', ') || '—'}`,
-      `Subjek: ${sharedSubjects.join(', ') || '—'}`
-    ].join('\n');
 
     return {
       id: edge.id,
       from: String(edge.from),
       to: String(edge.to),
-      title,
-      width: Math.min(4, 0.8 + (Number(edge.weight) || 0) / 35),
+      width: 1,
       color: {
         color: colors.edge,
         highlight: colors.edgeHover,
@@ -155,7 +118,7 @@
       },
       selectionWidth: 1.5,
       hoverWidth: 1.5,
-      smooth: { enabled: true, type: 'continuous', roundness: 0.35 }
+      smooth: false
     };
   }
 
@@ -167,6 +130,7 @@
 
     nodesData = new window.vis.DataSet();
     edgesData = new window.vis.DataSet();
+    const colors = graphColors();
     network = new window.vis.Network(elements.network, {
       nodes: nodesData,
       edges: edgesData
@@ -183,36 +147,126 @@
         keyboard: { enabled: true }
       },
       nodes: {
-        chosen: true,
-        scaling: { min: 14, max: 35 }
+        shape: 'icon',
+        icon: {
+          face: "'Material Symbols Rounded'",
+          code: 'menu_book',
+          size: 28,
+          weight: 400,
+          color: colors.node
+        },
+        font: {
+          face: 'Inter, system-ui, sans-serif',
+          color: colors.text,
+          size: 11,
+          vadjust: 4,
+          strokeWidth: 3,
+          strokeColor: colors.background
+        },
+        chosen: true
       },
       edges: {
-        chosen: true,
-        font: { face: 'Inter, sans-serif', size: 10, align: 'middle' }
+        smooth: false,
+        width: 1,
+        color: {
+          color: colors.edge,
+          highlight: colors.edgeHover,
+          hover: colors.edgeHover
+        },
+        selectionWidth: 1.5,
+        chosen: true
       },
       physics: {
         enabled: true,
         solver: 'barnesHut',
         barnesHut: {
-          gravitationalConstant: -5200,
-          centralGravity: 0.18,
-          springLength: 205,
-          springConstant: 0.035,
+          gravitationalConstant: -4500,
+          centralGravity: 0.25,
+          springLength: 165,
+          springConstant: 0.03,
           damping: 0.12,
-          avoidOverlap: 0.6
+          avoidOverlap: 0.85
         },
         stabilization: { enabled: true, iterations: 180, fit: true },
         adaptiveTimestep: true
       }
     });
-
     network.on('click', (event) => {
-      if (event.nodes.length > 0) showInspector(String(event.nodes[0]));
+      if (event.nodes.length > 0) {
+        showInspector(String(event.nodes[0]));
+      }
     });
     network.on('doubleClick', (event) => {
       if (event.nodes.length > 0) expandFromNode(String(event.nodes[0]));
     });
+    network.on('hoverNode', (event) => {
+      hoveredNodeId = String(event.node);
+      refreshNodeStyles();
+      showNodeTooltip(hoveredNodeId, event.pointer.DOM);
+    });
+    network.on('blurNode', (event) => {
+      if (hoveredNodeId === String(event.node)) hoveredNodeId = null;
+      refreshNodeStyles();
+      hideGraphTooltip();
+    });
+    network.on('hoverEdge', (event) => {
+      const edge = edgeRecords.get(String(event.edge));
+      if (edge) showEdgeTooltip(edge, event.pointer.DOM);
+    });
+    network.on('blurEdge', hideGraphTooltip);
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => network.redraw());
+    }
     return true;
+  }
+
+  function refreshNodeStyles() {
+    for (const node of nodeRecords.values()) {
+      nodesData.update(toVisNode(node));
+    }
+  }
+
+  function showGraphTooltip(lines, pointer) {
+    if (!pointer) return;
+    elements.graphTooltip.textContent = lines.filter(Boolean).join('\n');
+    elements.graphTooltip.hidden = false;
+    const width = elements.network.clientWidth;
+    const height = elements.network.clientHeight;
+    let left = pointer.x + 14;
+    let top = pointer.y + 14;
+
+    if (left + elements.graphTooltip.offsetWidth > width - 8) {
+      left = pointer.x - elements.graphTooltip.offsetWidth - 14;
+    }
+    if (top + elements.graphTooltip.offsetHeight > height - 8) {
+      top = pointer.y - elements.graphTooltip.offsetHeight - 14;
+    }
+    elements.graphTooltip.style.left = `${Math.max(8, left)}px`;
+    elements.graphTooltip.style.top = `${Math.max(8, top)}px`;
+  }
+
+  function showNodeTooltip(nodeId, pointer) {
+    const node = nodeRecords.get(nodeId);
+    if (!node) return;
+    const edge = connectedEdges(nodeId)[0];
+    showGraphTooltip([
+      node.fullTitle || node.label || 'Tanpa judul',
+      `${Number(node.similarity) || 0}% kemiripan`,
+      edge?.sharedKeywords.length ? `Kata kunci: ${edge.sharedKeywords.join(', ')}` : '',
+      edge?.sharedSubjects.length ? `Subjek: ${edge.sharedSubjects.join(', ')}` : ''
+    ], pointer);
+  }
+
+  function showEdgeTooltip(edge, pointer) {
+    showGraphTooltip([
+      `${Number(edge.weight) || 0}% kemiripan`,
+      `Kata kunci: ${edge.sharedKeywords.join(', ') || '—'}`,
+      `Subjek: ${edge.sharedSubjects.join(', ') || '—'}`
+    ], pointer);
+  }
+
+  function hideGraphTooltip() {
+    elements.graphTooltip.hidden = true;
   }
 
   function addEdge(edge) {
@@ -252,11 +306,9 @@
 
     currentCenterId = String(data.center.id);
     elements.graphCenterTitle.textContent = data.center.title || 'Jaringan dokumen terkait';
-    renderLegend();
     updateGraphStatus();
     selectedNodeId = currentCenterId;
     showInspector(currentCenterId);
-    network.selectNodes([currentCenterId]);
     stabilizeAndFit(180);
   }
 
@@ -274,34 +326,6 @@
     }
     elements.graphStatus.textContent =
       `${nodeRecords.size} dokumen · ${edgeRecords.size} koneksi`;
-  }
-
-  function renderLegend() {
-    elements.graphLegend.replaceChildren();
-
-    const centerLegend = document.createElement('span');
-    centerLegend.className = 'legend-center';
-    const centerDot = document.createElement('i');
-    centerLegend.append(centerDot, document.createTextNode('Pusat'));
-    elements.graphLegend.appendChild(centerLegend);
-
-    const groups = new Map();
-    for (const node of nodeRecords.values()) {
-      if (node.isCenter) continue;
-      const label = node.department || node.category || 'Belum diklasifikasikan';
-      if (!groups.has(label)) groups.set(label, groupColor(node));
-    }
-
-    for (const [label, color] of Array.from(groups.entries()).slice(0, 7)) {
-      const item = document.createElement('span');
-      item.className = 'legend-item';
-      item.style.setProperty('--legend-color', color);
-      const dot = document.createElement('i');
-      const text = document.createElement('span');
-      text.textContent = label;
-      item.append(dot, text);
-      elements.graphLegend.appendChild(item);
-    }
   }
 
   function addChips(container, values, className, emptyMessage) {
@@ -341,6 +365,7 @@
     if (!node) return;
 
     selectedNodeId = String(node.id);
+    refreshNodeStyles();
     elements.inspectorEmpty.hidden = true;
     elements.inspectorDetails.hidden = false;
     elements.inspectorTitle.textContent = node.fullTitle || node.label || 'Tanpa judul';
@@ -464,7 +489,6 @@
       for (const edge of data.edges || []) addEdge(edge);
       for (const relatedNode of nodeRecords.values()) nodesData.update(toVisNode(relatedNode));
 
-      renderLegend();
       updateGraphStatus();
       showInspector(selectedNodeId);
       stabilizeAndFit(120);
