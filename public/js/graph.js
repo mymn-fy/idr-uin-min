@@ -91,6 +91,61 @@
     return /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/.test(String(text || ''));
   }
 
+  function bilingualParts(rawTitle) {
+    const title = String(rawTitle || '').trim();
+    if (!title.includes('=')) return null;
+    const separatorIndex = title.indexOf('=');
+    const arabicPart = title.slice(0, separatorIndex).trim();
+    const indoPart = title.slice(separatorIndex + 1).trim();
+    return arabicPart && indoPart && containsArabic(arabicPart)
+      ? { arabicPart, indoPart }
+      : null;
+  }
+
+  function renderBilingualTitle(container, rawTitle) {
+    const title = String(rawTitle || '').trim();
+    container.replaceChildren();
+    const parts = bilingualParts(title);
+
+    if (parts) {
+      const arabic = document.createElement('span');
+      arabic.className = 'inspector-title-arabic';
+      arabic.dir = 'rtl';
+      arabic.lang = 'ar';
+      arabic.textContent = parts.arabicPart;
+
+      const divider = document.createElement('span');
+      divider.className = 'inspector-title-divider';
+      divider.setAttribute('aria-hidden', 'true');
+
+      const translation = document.createElement('span');
+      translation.className = 'inspector-title-translation';
+      translation.dir = 'ltr';
+      translation.lang = 'id';
+      translation.textContent = parts.indoPart;
+
+      container.append(arabic, divider, translation);
+      return;
+    }
+
+    if (containsArabic(title)) {
+      const arabic = document.createElement('span');
+      arabic.className = 'inspector-title-arabic';
+      arabic.dir = 'rtl';
+      arabic.lang = 'ar';
+      arabic.textContent = title;
+      container.appendChild(arabic);
+      return;
+    }
+
+    container.textContent = title;
+  }
+
+  function headerTitle(rawTitle) {
+    const title = String(rawTitle || '').trim();
+    return bilingualParts(title)?.indoPart || title;
+  }
+
   function connectedEdges(nodeId) {
     return Array.from(edgeRecords.values())
       .filter((edge) => edge.from === nodeId || edge.to === nodeId)
@@ -328,7 +383,7 @@
     for (const node of nodeRecords.values()) nodesData.update(toVisNode(node));
 
     currentCenterId = String(data.center.id);
-    const centerTitle = data.center.title || 'Jaringan dokumen terkait';
+    const centerTitle = headerTitle(data.center.title || 'Jaringan dokumen terkait');
     elements.graphCenterTitle.textContent = centerTitle;
     elements.graphCenterTitle.classList.toggle('is-arabic', containsArabic(centerTitle));
     updateGraphStatus();
@@ -394,8 +449,7 @@
     elements.inspectorEmpty.hidden = true;
     elements.inspectorDetails.hidden = false;
     const inspectorTitle = node.fullTitle || node.label || 'Tanpa judul';
-    elements.inspectorTitle.textContent = inspectorTitle;
-    elements.inspectorTitle.classList.toggle('is-arabic', containsArabic(inspectorTitle));
+    renderBilingualTitle(elements.inspectorTitle, inspectorTitle);
     elements.inspectorType.textContent = node.type || 'Jenis tidak diketahui';
     elements.inspectorAuthor.textContent = node.author || 'Tidak tersedia';
     elements.inspectorYear.textContent = node.year || 'Tidak tersedia';

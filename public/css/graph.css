@@ -519,8 +519,11 @@ button {
 }
 
 .inspector-title-block h3 {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   margin: 0;
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 600;
   line-height: 1.45;
   overflow-wrap: anywhere;
@@ -532,8 +535,32 @@ button {
   letter-spacing: 0;
 }
 
-.inspector-title-block h3.is-arabic {
-  font-size: 20px;
+.inspector-title-arabic {
+  display: block;
+  color: var(--graph-text);
+  font-family: "Amiri", "Traditional Arabic", serif;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.85;
+  text-align: right;
+  direction: rtl;
+}
+
+.inspector-title-divider {
+  display: block;
+  width: 100%;
+  border-top: 1px dashed var(--graph-border);
+}
+
+.inspector-title-translation {
+  display: block;
+  color: var(--graph-text);
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: left;
+  direction: ltr;
 }
 
 .document-facts {
