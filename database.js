@@ -108,6 +108,35 @@ async function getExistingLinks(db) {
   }
 }
 
+async function getDocumentsMissingDepartment(db, limit = 20) {
+  const safeLimit = Math.min(Math.max(parseInt(limit, 10) || 20, 1), 25);
+  const result = await db.query(
+    `SELECT id, link, category
+     FROM documents
+     WHERE COALESCE(BTRIM(department), '') = ''
+     ORDER BY created_at DESC NULLS LAST, id DESC
+     LIMIT $1`,
+    [safeLimit]
+  );
+  return result.rows;
+}
+
+async function updateDocumentDepartment(db, id, department, category) {
+  const result = await db.query(
+    `UPDATE documents
+     SET department = $2,
+         category = CASE
+           WHEN COALESCE(BTRIM(category), '') = '' AND NULLIF(BTRIM($3), '') IS NOT NULL THEN $3
+           ELSE category
+         END,
+         updated_at = CURRENT_TIMESTAMP
+     WHERE id = $1 AND COALESCE(BTRIM(department), '') = ''
+     RETURNING id`,
+    [id, department, category || null]
+  );
+  return result.rowCount > 0;
+}
+
 async function documentExists(db, link) {
   const asyncDb = promisifyDb(db);
   try {
@@ -337,6 +366,8 @@ module.exports = {
   initDatabase,
   insertSampleData,
   getExistingLinks,
+  getDocumentsMissingDepartment,
+  updateDocumentDepartment,
   documentExists,
   insertDocuments,
   searchDocumentsWithFTS,

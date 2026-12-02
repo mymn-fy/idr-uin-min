@@ -147,7 +147,7 @@ Penelusuran otomatis (crawling) dan penyimpanan ke database dari suatu URL awal.
 
 ### GET /api/cron/crawl
 
-Endpoint ini dipanggil otomatis oleh Vercel Cron Job untuk melakukan sinkronisasi data dari kategori utama E-Prints UIN Antasari.
+Endpoint ini dipanggil oleh GitHub Actions untuk menyinkronkan kategori utama E-Prints UIN Antasari dan mengisi metadata jurusan hingga 20 dokumen terbaru yang kolom `department`-nya masih kosong. Memerlukan header `Authorization: Bearer <CRON_SECRET>`. Respons menyertakan jumlah dokumen yang berhasil diperkaya pada `departmentsEnriched`.
 
 ### GET /api/statistics
 

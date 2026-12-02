@@ -5,6 +5,7 @@ dns.setDefaultResultOrder('ipv4first');
 const express = require('express');
 const path = require('path');
 const { scrapePage, scrapeMultiple, crawlWebsite } = require('./scraper');
+const { enrichMissingDepartments } = require('./department-enrichment');
 const db_module = require('./database');
 
 const app = express();
@@ -179,7 +180,7 @@ app.post('/api/crawl', requireSecret, async (req, res) => {
   }
 });
 
-// Cron Job Endpoint (Hanya memproses dokumen BARU yang belum ada di DB)
+// Cron Job Endpoint (menambahkan dokumen baru dan melengkapi metadata jurusan kosong)
 app.get('/api/cron/crawl', requireSecret, async (req, res) => {
   try {
     const targets = [
@@ -214,21 +215,29 @@ app.get('/api/cron/crawl', requireSecret, async (req, res) => {
       }
     }
 
-    // 3. Kalau tidak ada dokumen baru, langsung berhenti tanpa membebani DB
+    // 3. Simpan dokumen baru, lalu lengkapi metadata jurusan yang masih kosong.
+    const insertResults = newItemsOnly.length > 0
+      ? await db_module.insertDocuments(db, newItemsOnly)
+      : { inserted: 0, updated: 0, duplicates: 0, errors: 0 };
+    const departmentsEnriched = await enrichMissingDepartments(db);
+
     if (newItemsOnly.length === 0) {
       console.log('✨ Tidak ada dokumen baru hari ini. Cron selesai.');
       return res.json({
         success: true,
         message: 'Tidak ada dokumen baru',
-        database: { inserted: 0, skipped: existingLinks.size }
+        database: { inserted: 0, skipped: existingLinks.size },
+        departmentsEnriched
       });
     }
-
-    // 4. Simpan HANYA dokumen-dokumen baru
-    const insertResults = await db_module.insertDocuments(db, newItemsOnly);
     
     console.log(`✅ Cron Selesai: ${insertResults.inserted} dokumen baru disimpan.`);
-    res.json({ success: true, newItemsFound: newItemsOnly.length, database: insertResults });
+    res.json({
+      success: true,
+      newItemsFound: newItemsOnly.length,
+      database: insertResults,
+      departmentsEnriched
+    });
   } catch (error) {
     console.error('Cron error:', error);
     res.status(500).json({ error: 'Terjadi kesalahan saat menjalankan cron' });
