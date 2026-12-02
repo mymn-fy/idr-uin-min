@@ -179,7 +179,7 @@ app.post('/api/crawl', requireSecret, async (req, res) => {
   }
 });
 
-// Vercel Cron Job Endpoint (Hanya memproses dokumen BARU yang belum ada di DB)
+// Cron Job Endpoint (Hanya memproses dokumen BARU yang belum ada di DB)
 app.get('/api/cron/crawl', requireSecret, async (req, res) => {
   try {
     const targets = [

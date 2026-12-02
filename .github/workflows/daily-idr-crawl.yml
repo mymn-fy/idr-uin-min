@@ -1,0 +1,20 @@
+name: Daily IDR Crawl
+
+on:
+  schedule:
+    - cron: '0 0 * * *' # Setiap hari pukul 08:00 WITA
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  trigger-crawl:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Panggil endpoint crawl
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl --fail --show-error --silent \
+            --header "Authorization: Bearer ${CRON_SECRET}" \
+            "https://idr-uin-min.vercel.app/api/cron/crawl"

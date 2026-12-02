@@ -41,6 +41,7 @@ idr-uin-min/
 │   ├── favicon.ico
 │   └── index.html
 ├── database/ (deprecated)
+├── .github/workflows/daily-idr-crawl.yml
 ├── server.js
 ├── database.js
 ├── scraper.js
@@ -86,7 +87,8 @@ Aplikasi ini dioptimalkan untuk berjalan di lingkungan Serverless menggunakan **
 
 1. Hubungkan repository ke Vercel.
 2. Pastikan untuk menambahkan Environment Variable `DATABASE_URL` di Vercel Project Settings. (Gunakan Transaction Pooler URL dari Supabase).
-3. Vercel Cron Job sudah diatur di `vercel.json` untuk menjalankan sinkronisasi data secara otomatis.
+3. Tambahkan `CRON_SECRET` pada Environment Variables Vercel.
+4. Tambahkan GitHub Actions repository secret bernama `CRON_SECRET` dengan nilai yang sama. Workflow akan menjalankan crawl setiap hari pukul 08:00 WITA dan dapat dijalankan manual melalui tab **Actions**.
 
 ## Fitur
 
@@ -96,7 +98,7 @@ Aplikasi ini dioptimalkan untuk berjalan di lingkungan Serverless menggunakan **
 ✅ Ekstrak title, link, description, tipe, author, dan tahun dari halaman e-print.
 ✅ Database PostgreSQL (Supabase) dengan sample data auto-inject.
 ✅ UI responsif dan user-friendly (Mendukung optimalisasi penuh untuk Desktop & Mobile)
-✅ Vercel Cron Job untuk crawling / scraping otomatis harian.
+✅ GitHub Actions untuk crawling / scraping otomatis harian.
 
 ## API Endpoints
 
