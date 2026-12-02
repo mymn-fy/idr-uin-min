@@ -7,6 +7,14 @@ const resultsDiv = document.getElementById('results');
 const loadingDiv = document.getElementById('loading');
 const noResultsDiv = document.getElementById('noResults');
 const resultInfoDiv = document.getElementById('resultInfo');
+const resultInfoMain = resultInfoDiv.querySelector('.result-info-main');
+const resultInfoPrefix = document.getElementById('resultInfoPrefix');
+const totalDocsCount = document.getElementById('totalDocsCount');
+const resultInfoSuffix = document.getElementById('resultInfoSuffix');
+const resultInfoSub = document.getElementById('resultInfoSub');
+const infoFac = document.getElementById('infoFac');
+const infoSep = document.getElementById('infoSep');
+const infoDept = document.getElementById('infoDept');
 const sortFilter = document.getElementById('sortFilter');
 const paginationDiv = document.getElementById('pagination');
 const prevPageBtn = document.getElementById('prevPage');
@@ -772,12 +780,48 @@ function renderAll(appendedResults = null) {
   renderPagination();
 }
 
+function updateResultInfo(errorMessage = null) {
+  if (errorMessage) {
+    resultInfoMain.classList.add('error');
+    resultInfoPrefix.textContent = errorMessage;
+    totalDocsCount.style.display = 'none';
+    resultInfoSuffix.style.display = 'none';
+    resultInfoSub.style.display = 'none';
+    return;
+  }
+
+  resultInfoMain.classList.remove('error');
+  totalDocsCount.style.display = '';
+  resultInfoSuffix.style.display = '';
+  totalDocsCount.textContent = Number(state.total || 0).toLocaleString('id-ID');
+
+  if (state.query) {
+    resultInfoPrefix.textContent = 'Ditemukan';
+    resultInfoSuffix.textContent = `hasil untuk "${state.query}"`;
+  } else {
+    resultInfoPrefix.textContent = 'Menampilkan';
+    resultInfoSuffix.textContent = state.selectedType !== 'all'
+      ? `dokumen ${state.selectedType}`
+      : 'dokumen';
+  }
+
+  const hasFaculty = state.selectedCategory !== 'all';
+  const hasDepartment = state.selectedDepartment !== 'all';
+  infoFac.textContent = hasFaculty ? `Fakultas: ${state.selectedCategory}` : '';
+  infoDept.textContent = hasDepartment ? `Jurusan: ${state.selectedDepartment}` : '';
+  infoFac.style.display = hasFaculty ? 'inline' : 'none';
+  infoSep.style.display = hasDepartment ? 'inline' : 'none';
+  infoDept.style.display = hasDepartment ? 'inline' : 'none';
+  resultInfoSub.style.display = hasFaculty || hasDepartment ? 'block' : 'none';
+}
+
 function renderResults(appendedResults = null) {
+  updateResultInfo(state.error);
+
   if (state.isLoading) {
     resultsDiv.innerHTML = '';
     loadingDiv.style.display = 'block';
     noResultsDiv.style.display = 'none';
-    resultInfoDiv.textContent = '';
     return;
   }
 
@@ -786,44 +830,16 @@ function renderResults(appendedResults = null) {
   if (state.error) {
     resultsDiv.innerHTML = '';
     noResultsDiv.style.display = 'none';
-    resultInfoDiv.textContent = state.error;
-    resultInfoDiv.style.color = '#ef4444';
     return;
   }
 
   if (state.results.length === 0) {
     resultsDiv.innerHTML = '';
     noResultsDiv.style.display = 'flex';
-    resultInfoDiv.style.color = 'var(--text-secondary)';
-    const categoryInfo = state.selectedCategory !== 'all'
-      ? ` pada <strong>${escapeHtml(state.selectedCategory)}</strong>`
-      : '';
-    const departmentInfo = state.selectedDepartment !== 'all'
-      ? ` — Jurusan: <strong>${escapeHtml(state.selectedDepartment)}</strong>`
-      : '';
-    resultInfoDiv.innerHTML = categoryInfo || departmentInfo
-      ? `Menampilkan <strong>0</strong> dokumen${categoryInfo}${departmentInfo}`
-      : '';
     return;
   }
 
   noResultsDiv.style.display = 'none';
-  resultInfoDiv.style.color = 'var(--text-secondary)';
-
-  const categoryInfo = state.selectedCategory !== 'all'
-    ? ` pada <strong>${escapeHtml(state.selectedCategory)}</strong>`
-    : '';
-  const departmentInfo = state.selectedDepartment !== 'all'
-    ? ` — Jurusan: <strong>${escapeHtml(state.selectedDepartment)}</strong>`
-    : '';
-
-  if (state.query) {
-    resultInfoDiv.innerHTML = `Ditemukan <strong>${state.total}</strong> hasil untuk "<strong>${escapeHtml(state.query)}</strong>"${categoryInfo}${departmentInfo}`;
-  } else if (state.selectedType !== 'all') {
-    resultInfoDiv.innerHTML = `Menampilkan <strong>${state.total}</strong> dokumen <strong>${escapeHtml(state.selectedType)}</strong>${categoryInfo}${departmentInfo}`;
-  } else {
-    resultInfoDiv.innerHTML = `Menampilkan <strong>${state.total}</strong> dokumen${categoryInfo}${departmentInfo}`;
-  }
 
   if (appendedResults !== null) {
     appendedResults.forEach(result => {

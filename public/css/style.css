@@ -764,32 +764,68 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
+  gap: 20px;
+  width: 100%;
+  border-bottom: 1px solid var(--border-color);
+  padding: 16px 0;
+  min-height: 56px;
+  box-sizing: border-box;
+  flex-wrap: nowrap;
   margin-bottom: 16px;
-  min-height: 36px;
 }
 
-.results-info {
+.result-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   flex: 1 1 auto;
-  min-width: 220px;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--text-secondary);
+  min-width: 0;
 }
 
-.results-info strong {
-  color: var(--text-primary);
+.result-info-main {
+  font-size: 14px;
   font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.result-info-main.error {
+  color: #ef4444;
+}
+
+.result-info-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-weight: 400;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 480px;
+}
+
+.result-info-sub .info-fac,
+.result-info-sub .info-dept,
+.result-info-sub .info-sep {
+  white-space: inherit;
+}
+
+.result-info-sub .info-fac,
+.result-info-sub .info-dept {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .results-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
+  gap: 8px;
+  width: fit-content;
+  flex-wrap: nowrap;
   flex-shrink: 0;
-  max-width: 100%;
+  max-width: calc(100% - 120px);
+  margin-left: auto;
 }
 
 .view-mode-toggle {
@@ -1792,16 +1828,19 @@ body.font-aref .result-title .arabic-text {
 
   .results-toolbar {
     flex-direction: column;
-    align-items: stretch;
-    gap: 16px;
+    align-items: flex-start;
+    gap: 12px;
     z-index: 20;
   }
 
   .results-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
+    justify-content: flex-start;
+    gap: 8px;
     width: 100%;
+    max-width: 100%;
+    margin-left: 0;
   }
 
   .results-actions > .custom-select {
@@ -1810,7 +1849,7 @@ body.font-aref .result-title .arabic-text {
 
   .view-mode-toggle {
     flex-shrink: 0;
-    margin-left: auto;
+    margin-left: 0;
   }
 
   .view-mode-btn {
@@ -2128,7 +2167,15 @@ body.font-aref .result-title .arabic-text {
   position: relative;
   display: inline-block;
   width: auto;
-  max-width: 100%;
+  min-width: 0;
+  max-width: 200px;
+  flex: 0 1 200px;
+}
+
+#deptFilterWrapper {
+  min-width: 0;
+  max-width: 220px;
+  flex-basis: 220px;
 }
 
 #deptFilterWrapper[hidden] {
@@ -2141,8 +2188,9 @@ body.font-aref .result-title .arabic-text {
   justify-content: space-between;
   gap: 8px;
   height: 40px;
-  min-width: 190px;
-  max-width: 260px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   padding: 0 14px;
   box-sizing: border-box;
   border: 1px solid var(--border-color);
@@ -2280,6 +2328,18 @@ body.font-aref .result-title .arabic-text {
 @media (max-width: 768px) {
   .custom-select {
     flex: 1;
+    min-width: 0;
+  }
+
+  .results-toolbar > .result-info {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  #sortFilterWrapper,
+  #deptFilterWrapper {
+    flex: 1 1 calc(50% - 4px);
+    max-width: calc(50% - 4px);
     min-width: 0;
   }
 

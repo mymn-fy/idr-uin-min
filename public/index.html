@@ -254,7 +254,18 @@
 
       <!-- Results Toolbar -->
       <div class="results-toolbar" id="resultsToolbar">
-        <div class="results-info" id="resultInfo"></div>
+        <div id="resultInfo" class="result-info">
+          <div class="result-info-main">
+            <span id="resultInfoPrefix">Menampilkan</span>
+            <span id="totalDocsCount">0</span>
+            <span id="resultInfoSuffix">dokumen</span>
+          </div>
+          <div class="result-info-sub" id="resultInfoSub" style="display: none;">
+            <span class="info-fac" id="infoFac"></span>
+            <span class="info-sep" id="infoSep" style="display: none;"> — </span>
+            <span class="info-dept" id="infoDept"></span>
+          </div>
+        </div>
         <div class="results-actions">
           <div class="custom-select" id="sortFilterWrapper">
             <button class="custom-select-trigger" id="sortFilterTrigger">
