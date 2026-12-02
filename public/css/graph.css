@@ -37,9 +37,16 @@ html[data-theme="light"] {
   box-sizing: border-box;
 }
 
+html,
+body {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
+}
+
 body {
   margin: 0;
-  min-width: 320px;
   min-height: 100vh;
   color: var(--graph-text);
   background: var(--graph-bg);
@@ -245,7 +252,6 @@ button {
   position: relative;
   min-width: 0;
   min-height: 0;
-  overflow: hidden;
   border: 1px solid var(--graph-border);
   border-radius: 12px;
   background: var(--graph-panel);
@@ -253,6 +259,7 @@ button {
 }
 
 .graph-stage {
+  overflow: hidden;
   background-color: var(--graph-bg);
   background-image: radial-gradient(circle, var(--graph-grid) 1px, transparent 1px);
   background-position: 0 0;
@@ -407,6 +414,7 @@ button {
   display: flex;
   flex-direction: column;
   padding: 16px;
+  overflow-x: hidden;
   overflow-y: auto;
 }
 
@@ -493,7 +501,6 @@ button {
   display: flex;
   flex: 1;
   flex-direction: column;
-  min-height: 0;
 }
 
 .inspector-title-block {
@@ -645,11 +652,10 @@ button {
 .inspector-actions {
   display: grid;
   gap: 8px;
-  padding-top: 22px;
-  margin-top: auto;
-  position: sticky;
-  bottom: 0;
-  background: var(--graph-panel);
+  margin-top: 24px;
+  padding-top: 16px;
+  padding-bottom: 8px;
+  border-top: 1px solid var(--graph-border);
 }
 
 .primary-action,
@@ -718,21 +724,28 @@ button {
 
 @media (max-width: 760px) {
   .graph-app {
+    display: flex;
+    flex-direction: column;
     height: auto;
     min-height: 100vh;
-    grid-template-rows: auto 1fr;
-    overflow: visible;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    overflow-x: hidden;
   }
 
   .graph-topbar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
     gap: 8px;
-    padding: 8px 10px;
-    height: auto;
     width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 8px 12px;
+    height: auto;
   }
 
   .graph-back-link span:not(.material-symbols-rounded),
@@ -748,19 +761,24 @@ button {
     width: 34px;
     height: 34px;
     padding: 0;
-    flex-shrink: 0;
+    flex: 0 0 34px;
   }
 
   .graph-heading {
     order: 2;
     flex: 1 1 0%;
     min-width: 0;
+    overflow: hidden;
     justify-content: flex-start;
   }
 
   .graph-heading h1 {
+    width: 100%;
     text-align: left;
     font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .graph-toolbar {
@@ -768,7 +786,7 @@ button {
     display: flex;
     align-items: center;
     gap: 6px;
-    flex-shrink: 0;
+    flex: 0 0 auto;
   }
 
   .connection-segmented {
@@ -776,6 +794,7 @@ button {
     flex: 1 0 100%;
     justify-content: space-between;
     width: 100%;
+    max-width: 100%;
     margin-top: 2px;
   }
 
@@ -794,18 +813,33 @@ button {
   }
 
   .graph-layout {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(390px, 58vh) auto;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
     gap: 10px;
     padding: 10px;
   }
 
   .graph-stage {
-    min-height: 390px;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    height: 54vh;
+    min-height: 340px;
   }
 
   .inspector-panel {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
     max-height: none;
+    overflow-x: clip;
+    overflow-y: visible;
   }
 
   .inspector-empty {
