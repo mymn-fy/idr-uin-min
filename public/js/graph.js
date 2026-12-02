@@ -49,7 +49,7 @@
   let nodesData;
   let edgesData;
   let requestSequence = 0;
-  let currentTheme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark';
+  let currentTheme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
 
   function graphColors() {
     const isDark = currentTheme === 'dark';
