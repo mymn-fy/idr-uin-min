@@ -45,23 +45,39 @@
   let currentTheme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark';
 
   function graphColors() {
-    return currentTheme === 'dark'
-      ? {
-            text: '#c9d1d9',
-          background: '#0d1117',
-            node: '#8b949e',
-            accent: '#58a6ff',
-            edge: 'rgba(139, 148, 158, 0.22)',
-            edgeHover: '#58a6ff'
-        }
-      : {
-            text: '#334155',
-            background: '#f8fafc',
-            node: '#64748b',
-            accent: '#4f46e5',
-            edge: 'rgba(100, 116, 139, 0.25)',
-            edgeHover: '#6366f1'
-        };
+    const isDark = currentTheme === 'dark';
+    return {
+      text: isDark ? '#c9d1d9' : '#334155',
+      background: isDark ? '#0d1117' : '#f8fafc',
+      edge: isDark ? 'rgba(139, 148, 158, 0.22)' : 'rgba(100, 116, 139, 0.25)',
+      edgeHover: isDark ? '#58a6ff' : '#6366f1'
+    };
+  }
+
+  function createBookNodeSvg(isCenter, isDark, isActive) {
+    const background = isDark ? '#0d1117' : '#ffffff';
+    const accent = isDark ? '#58a6ff' : '#6366f1';
+    const border = isCenter ? '#6366f1' : (isActive ? accent : (isDark ? '#30363d' : '#cbd5e1'));
+    const book = isCenter
+      ? (isDark ? '#58a6ff' : '#4f46e5')
+      : (isActive ? accent : (isDark ? '#8b949e' : '#64748b'));
+    const svg = `
+        <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+          <circle cx="32" cy="32" r="28" fill="${background}" stroke="${border}" stroke-width="1.5"/>
+          <path d="M32 24c-5.5-3.2-11-3.2-16.5-1v20c5.5-2.2 11-2.2 16.5 1m0-20c5.5-3.2 11-3.2 16.5-1v20c-5.5-2.2-11-2.2-16.5 1m0-20v20" fill="none" stroke="${book}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M20 28c3.5-.8 6.7-.4 9.5 1.1M20 34c3.5-.8 6.7-.4 9.5 1.1m14.5-7.1c-3.5-.8-6.7-.4-9.5 1.1m9.5 4.9c-3.5-.8-6.7-.4-9.5 1.1" fill="none" stroke="${book}" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+    `.trim();
+    return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+  }
+
+  function shortNodeLabel(node) {
+    const fullTitle = String(node.fullTitle || node.label || '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return fullTitle.length > 28
+      ? `${fullTitle.slice(0, 28).trimEnd()}...`
+      : fullTitle;
   }
 
   function connectedEdges(nodeId) {
@@ -74,19 +90,16 @@
     const colors = graphColors();
     const isCenter = Boolean(node.isCenter);
     const nodeId = String(node.id);
+    const isDark = currentTheme === 'dark';
     const isActive = nodeId === selectedNodeId || nodeId === hoveredNodeId;
 
     return {
       id: nodeId,
-      label: node.label || node.fullTitle || '',
-      shape: 'icon',
-      icon: {
-        face: "'Material Symbols Rounded'",
-        code: 'menu_book',
-        size: isCenter ? 38 : 24,
-        weight: 400,
-        color: isCenter || isActive ? colors.accent : colors.node
-      },
+      label: shortNodeLabel(node),
+      fullTitle: node.fullTitle || node.label || '',
+      shape: 'image',
+      image: createBookNodeSvg(isCenter, isDark, isActive),
+      size: isCenter ? 24 : 17,
       font: {
         face: 'Inter, system-ui, sans-serif',
         color: colors.text,
@@ -96,19 +109,21 @@
         strokeWidth: 3,
         strokeColor: colors.background
       },
-      shadow: isActive && !isCenter
-        ? { enabled: true, color: `${colors.accent}55`, size: 5, x: 0, y: 0 }
-        : false
+      widthConstraint: { maximum: 130 }
     };
   }
 
   function toVisEdge(edge) {
     const colors = graphColors();
+    const weight = Number(edge.weight) || 20;
+    const baseLength = 150 + Math.max(0, (80 - weight) * 2.8);
+    const jitter = ((Number.isInteger(edge.index) ? edge.index : 0) % 3) * 35;
 
     return {
       id: edge.id,
       from: String(edge.from),
       to: String(edge.to),
+      length: baseLength + jitter,
       width: 1,
       color: {
         color: colors.edge,
@@ -147,14 +162,8 @@
         keyboard: { enabled: true }
       },
       nodes: {
-        shape: 'icon',
-        icon: {
-          face: "'Material Symbols Rounded'",
-          code: 'menu_book',
-          size: 28,
-          weight: 400,
-          color: colors.node
-        },
+        shape: 'image',
+        widthConstraint: { maximum: 130 },
         font: {
           face: 'Inter, system-ui, sans-serif',
           color: colors.text,
@@ -180,12 +189,12 @@
         enabled: true,
         solver: 'barnesHut',
         barnesHut: {
-          gravitationalConstant: -4500,
-          centralGravity: 0.25,
+          gravitationalConstant: -6500,
+          centralGravity: 0.15,
           springLength: 165,
-          springConstant: 0.03,
-          damping: 0.12,
-          avoidOverlap: 0.85
+          springConstant: 0.025,
+          damping: 0.15,
+          avoidOverlap: 1
         },
         stabilization: { enabled: true, iterations: 180, fit: true },
         adaptiveTimestep: true
@@ -202,7 +211,7 @@
     network.on('hoverNode', (event) => {
       hoveredNodeId = String(event.node);
       refreshNodeStyles();
-      showNodeTooltip(hoveredNodeId, event.pointer.DOM);
+      showNodeTooltip(String(event.node), event.pointer.DOM);
     });
     network.on('blurNode', (event) => {
       if (hoveredNodeId === String(event.node)) hoveredNodeId = null;
@@ -281,6 +290,7 @@
       id,
       from,
       to,
+      index: edgeRecords.size,
       sharedKeywords: Array.isArray(edge.sharedKeywords) ? edge.sharedKeywords : [],
       sharedSubjects: Array.isArray(edge.sharedSubjects) ? edge.sharedSubjects : []
     };
