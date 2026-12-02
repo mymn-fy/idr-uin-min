@@ -25,11 +25,18 @@
       </div>
 
       <div class="graph-toolbar">
-        <label class="connection-control" for="connectionLimit">
-          <span>Koneksi</span>
-          <input id="connectionLimit" type="range" min="5" max="20" value="12">
-          <output id="connectionLimitValue" for="connectionLimit">12</output>
-        </label>
+        <div class="connection-segmented" role="group" aria-label="Jumlah koneksi">
+          <span class="connection-segmented-label">
+            <span class="material-symbols-rounded" aria-hidden="true">hub</span>
+            <span>Koneksi</span>
+          </span>
+          <div class="connection-segmented-options" id="connectionLimitGroup">
+            <button type="button" class="conn-option" data-limit="8">8</button>
+            <button type="button" class="conn-option is-active" data-limit="12" aria-pressed="true">12</button>
+            <button type="button" class="conn-option" data-limit="16">16</button>
+            <button type="button" class="conn-option" data-limit="20">20</button>
+          </div>
+        </div>
         <button id="fitGraphBtn" class="graph-icon-button" type="button" title="Reset zoom dan tampilkan semua node">
           <span class="material-symbols-rounded" aria-hidden="true">center_focus_strong</span>
           <span class="toolbar-button-label">Fit</span>

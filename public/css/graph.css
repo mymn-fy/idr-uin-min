@@ -144,27 +144,57 @@ button {
   min-width: 0;
 }
 
-.connection-control {
-  display: flex;
+.connection-segmented {
+  display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--graph-border);
+  border-radius: 999px;
+  background: var(--graph-panel-raised);
+}
+
+.connection-segmented-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px 0 8px;
+  color: var(--graph-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.connection-segmented-label .material-symbols-rounded {
+  font-size: 15px;
+}
+
+.connection-segmented-options {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.conn-option {
+  min-width: 28px;
+  height: 26px;
+  padding: 0 5px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
   color: var(--graph-muted);
   font-size: 11px;
   font-weight: 600;
-}
-
-.connection-control input {
-  width: 58px;
-  accent-color: var(--graph-accent);
   cursor: pointer;
+  transition: all 150ms ease;
 }
 
-.connection-control output {
-  min-width: 20px;
+.conn-option:hover {
   color: var(--graph-text);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
+}
+
+.conn-option.is-active {
+  background: var(--graph-accent-soft);
+  color: var(--graph-accent);
 }
 
 .graph-icon-button,
@@ -656,39 +686,74 @@ button {
   }
 
   .graph-topbar {
+    display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
-    min-height: 56px;
-    gap: 8px;
-    padding: 6px 10px;
+    grid-template-rows: auto auto;
+    row-gap: 8px;
+    column-gap: 8px;
+    padding: 8px 12px;
+    height: auto;
   }
 
+  .graph-back-link span:not(.material-symbols-rounded),
   .toolbar-button-label {
     display: none;
   }
 
   .graph-back-link {
-    padding: 7px 9px;
-    font-size: 11px;
+    grid-column: 1;
+    grid-row: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+  }
+
+  .graph-heading {
+    grid-column: 2;
+    grid-row: 1;
+    justify-content: flex-start;
   }
 
   .graph-heading h1 {
-    font-size: 12px;
+    text-align: left;
+    font-size: 13px;
   }
 
   .graph-toolbar {
-    gap: 6px;
+    display: contents;
   }
 
-  .connection-control {
-    gap: 5px;
+  .graph-toolbar > .graph-icon-button {
+    position: absolute;
+    top: 8px;
+    grid-row: 1;
   }
 
-  .connection-control > span {
-    display: none;
+  .graph-toolbar > #fitGraphBtn {
+    right: 52px;
   }
 
-  .connection-control input {
-    width: 65px;
+  .graph-toolbar > #themeToggle {
+    right: 12px;
+  }
+
+  .connection-segmented {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: space-between;
+    width: 100%;
+  }
+
+  .graph-stage-footer,
+  .graph-hint {
+    display: none !important;
+  }
+
+  .stage-topline {
+    max-width: calc(100% - 24px);
   }
 
   .graph-icon-button {
@@ -717,28 +782,12 @@ button {
 }
 
 @media (max-width: 480px) {
-  .graph-topbar {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: 5px;
-    padding: 6px;
-  }
-
-  .connection-control input {
-    width: 42px;
-  }
-
   .graph-heading h1 {
     font-size: 11px;
   }
 
   .graph-back-link {
-    gap: 4px;
-    padding: 6px 7px;
-    font-size: 10px;
-  }
-
-  .graph-toolbar {
-    gap: 4px;
+    gap: 0;
   }
 
   .graph-icon-button {
@@ -756,22 +805,9 @@ button {
     border-radius: 12px;
   }
 
-  .graph-stage-footer {
-    right: 9px;
-    bottom: 9px;
-    left: 52%;
-    justify-content: flex-end;
-  }
-
-  .graph-hint {
-    max-width: 100%;
-    font-size: 8px;
-  }
-
   .stage-topline {
     bottom: 9px;
     left: 10px;
-    max-width: 48%;
     padding: 6px 8px;
   }
 

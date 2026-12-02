@@ -11,8 +11,7 @@
     graphStatus: document.getElementById('graphStatus'),
     graphCenterTitle: document.getElementById('graphCenterTitle'),
     graphTooltip: document.getElementById('graphTooltip'),
-    connectionLimit: document.getElementById('connectionLimit'),
-    connectionLimitValue: document.getElementById('connectionLimitValue'),
+    connectionLimitGroup: document.getElementById('connectionLimitGroup'),
     fitGraphBtn: document.getElementById('fitGraphBtn'),
     themeToggle: document.getElementById('themeToggle'),
     themeIcon: document.getElementById('themeIcon'),
@@ -36,6 +35,14 @@
   const expandedNodeIds = new Set();
   const params = new URLSearchParams(window.location.search);
   let currentCenterId = params.get('id');
+  const connectionLimits = [8, 12, 16, 20];
+  const requestedLimit = params.get('limit');
+  const parsedLimit = requestedLimit === null ? 12 : Number(requestedLimit);
+  let currentLimit = Number.isFinite(parsedLimit)
+    ? connectionLimits.reduce((closest, limit) =>
+      Math.abs(limit - parsedLimit) < Math.abs(closest - parsedLimit) ? limit : closest,
+    12)
+    : 12;
   let selectedNodeId = null;
   let hoveredNodeId = null;
   let network;
@@ -441,7 +448,7 @@
   function graphUrl(id) {
     const url = new URL('/graph.html', window.location.origin);
     url.searchParams.set('id', id);
-    url.searchParams.set('limit', elements.connectionLimit.value);
+    url.searchParams.set('limit', String(currentLimit));
     return `${url.pathname}${url.search}`;
   }
 
@@ -454,7 +461,7 @@
 
     try {
       const response = await fetch(
-        `/api/graph/${encodeURIComponent(currentCenterId)}?limit=${encodeURIComponent(elements.connectionLimit.value)}`
+        `/api/graph/${encodeURIComponent(currentCenterId)}?limit=${currentLimit}`
       );
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
@@ -509,14 +516,11 @@
   }
 
   function init() {
-    const initialLimit = Number(params.get('limit'));
-    elements.connectionLimit.value = String(
-      Number.isFinite(initialLimit) && initialLimit >= 5
-        ? Math.min(initialLimit, 20)
-        : 12
-    );
-    elements.connectionLimitValue.value = elements.connectionLimit.value;
-    elements.connectionLimitValue.textContent = elements.connectionLimit.value;
+    elements.connectionLimitGroup.querySelectorAll('.conn-option').forEach((button) => {
+      const active = Number(button.dataset.limit) === currentLimit;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-pressed', String(active));
+    });
     renderTheme();
 
     elements.themeToggle.addEventListener('click', () => {
@@ -527,11 +531,17 @@
     elements.fitGraphBtn.addEventListener('click', () => {
       if (network) network.fit({ animation: { duration: 350, easingFunction: 'easeInOutQuad' } });
     });
-    elements.connectionLimit.addEventListener('input', () => {
-      elements.connectionLimitValue.value = elements.connectionLimit.value;
-      elements.connectionLimitValue.textContent = elements.connectionLimit.value;
-    });
-    elements.connectionLimit.addEventListener('change', () => {
+    elements.connectionLimitGroup.addEventListener('click', (event) => {
+      const button = event.target.closest('.conn-option');
+      if (!button || !elements.connectionLimitGroup.contains(button)) return;
+      const nextLimit = Number(button.dataset.limit);
+      if (!connectionLimits.includes(nextLimit) || nextLimit === currentLimit) return;
+      currentLimit = nextLimit;
+      elements.connectionLimitGroup.querySelectorAll('.conn-option').forEach((option) => {
+        const active = option === button;
+        option.classList.toggle('is-active', active);
+        option.setAttribute('aria-pressed', String(active));
+      });
       if (currentCenterId) loadGraph(currentCenterId, 'replace');
     });
     elements.retryGraphBtn.addEventListener('click', () => {
@@ -543,7 +553,20 @@
       }
     });
     window.addEventListener('popstate', () => {
-      const id = new URLSearchParams(window.location.search).get('id');
+      const currentParams = new URLSearchParams(window.location.search);
+      const id = currentParams.get('id');
+      const limitParam = currentParams.get('limit');
+      const limit = limitParam === null ? 12 : Number(limitParam);
+      if (Number.isFinite(limit)) {
+        currentLimit = connectionLimits.reduce((closest, option) =>
+          Math.abs(option - limit) < Math.abs(closest - limit) ? option : closest,
+        12);
+        elements.connectionLimitGroup.querySelectorAll('.conn-option').forEach((button) => {
+          const active = Number(button.dataset.limit) === currentLimit;
+          button.classList.toggle('is-active', active);
+          button.setAttribute('aria-pressed', String(active));
+        });
+      }
       if (id) loadGraph(id, 'none');
     });
 
