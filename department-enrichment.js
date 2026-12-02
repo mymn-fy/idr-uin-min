@@ -45,6 +45,7 @@ const DIVISION_CODE_MAP = Object.freeze({
 const MAX_DEPARTMENT_ENRICHMENTS = 20;
 const REQUEST_DELAY_MS = 250;
 const REQUEST_TIMEOUT_MS = 10000;
+const DOCUMENT_HOST = 'idr.uin-antasari.ac.id';
 const DEPARTMENT_NAMES = Array.from(new Set(Object.values(DIVISION_CODE_MAP)))
   .sort((a, b) => b.length - a.length);
 
@@ -126,15 +127,18 @@ function parseDepartmentMetadata(html) {
   };
 }
 
-function isAllowedDocumentUrl(rawUrl) {
+function normalizeDocumentUrl(rawUrl) {
   try {
     const url = new URL(rawUrl);
-    return (
-      (url.protocol === 'http:' || url.protocol === 'https:') &&
-      url.hostname === 'idr.uin-antasari.ac.id'
-    );
+    if (
+      (url.protocol !== 'http:' && url.protocol !== 'https:') ||
+      url.hostname !== DOCUMENT_HOST
+    ) return null;
+
+    const match = url.pathname.match(/^\/(?:id\/eprint\/)?(\d+)\/?$/i);
+    return match ? `https://${DOCUMENT_HOST}/${match[1]}/` : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -147,7 +151,8 @@ async function enrichMissingDepartments(db) {
   let madeRequest = false;
 
   for (const document of documents.slice(0, MAX_DEPARTMENT_ENRICHMENTS)) {
-    if (!isAllowedDocumentUrl(document.link)) {
+    const documentUrl = normalizeDocumentUrl(document.link);
+    if (!documentUrl) {
       console.warn(`Lewati URL dokumen yang tidak valid untuk pengayaan jurusan: ${document.link}`);
       continue;
     }
@@ -157,16 +162,35 @@ async function enrichMissingDepartments(db) {
 
     let metadata;
     try {
-      const { data } = await axios.get(document.link, {
+      const response = await axios.get(documentUrl, {
         timeout: REQUEST_TIMEOUT_MS,
-        maxRedirects: 0,
+        maxRedirects: 5,
+        validateStatus: (status) => status >= 200 && status < 400,
+        beforeRedirect: (options) => {
+          if (
+            options.protocol !== 'https:' ||
+            options.hostname !== DOCUMENT_HOST ||
+            (options.port && options.port !== '443')
+          ) {
+            throw new Error('Redirect ditolak karena tujuan bukan host HTTPS IDR UIN Antasari');
+          }
+        },
         headers: {
-          'User-Agent': 'Mozilla/5.0 (compatible; IDR-UIN-Antasari-Enricher/1.0)'
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+          Accept: 'text/html,application/xhtml+xml'
         }
       });
-      metadata = parseDepartmentMetadata(data);
+      if (response.status >= 300) {
+        console.warn(
+          `Gagal memperkaya jurusan dokumen ${documentUrl}; redirect Location: ${response.headers.location || 'tidak tersedia'} (HTTP ${response.status})`
+        );
+        continue;
+      }
+      metadata = parseDepartmentMetadata(response.data);
     } catch (error) {
-      console.warn(`Gagal memperkaya jurusan dokumen ${document.link}: ${error.message}`);
+      console.warn(
+        `Gagal memperkaya jurusan dokumen ${documentUrl}; redirect Location: ${error.response?.headers?.location || 'tidak tersedia'}: ${error.message}`
+      );
       continue;
     }
 
@@ -189,6 +213,7 @@ async function enrichMissingDepartments(db) {
 
 module.exports = {
   DIVISION_CODE_MAP,
+  normalizeDocumentUrl,
   parseDepartmentMetadata,
   enrichMissingDepartments
 };
