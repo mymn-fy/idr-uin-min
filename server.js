@@ -5,7 +5,7 @@ dns.setDefaultResultOrder('ipv4first');
 const express = require('express');
 const path = require('path');
 const { scrapePage, scrapeMultiple, crawlWebsite } = require('./scraper');
-const { enrichMissingDepartments } = require('./department-enrichment');
+const { enrichMissingMetadata } = require('./department-enrichment');
 const {
   calculateSimilarity,
   extractKeywords,
@@ -330,7 +330,7 @@ app.get('/api/cron/crawl', requireSecret, async (req, res) => {
     const insertResults = newItemsOnly.length > 0
       ? await db_module.insertDocuments(db, newItemsOnly)
       : { inserted: 0, updated: 0, duplicates: 0, errors: 0 };
-    const departmentsEnriched = await enrichMissingDepartments(db);
+    const metadataEnriched = await enrichMissingMetadata(db);
 
     if (newItemsOnly.length === 0) {
       console.log('✨ Tidak ada dokumen baru hari ini. Cron selesai.');
@@ -338,7 +338,7 @@ app.get('/api/cron/crawl', requireSecret, async (req, res) => {
         success: true,
         message: 'Tidak ada dokumen baru',
         database: { inserted: 0, skipped: existingLinks.size },
-        departmentsEnriched
+        ...metadataEnriched
       });
     }
     
@@ -347,7 +347,7 @@ app.get('/api/cron/crawl', requireSecret, async (req, res) => {
       success: true,
       newItemsFound: newItemsOnly.length,
       database: insertResults,
-      departmentsEnriched
+      ...metadataEnriched
     });
   } catch (error) {
     console.error('Cron error:', error);

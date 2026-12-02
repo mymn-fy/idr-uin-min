@@ -110,12 +110,14 @@ async function getExistingLinks(db) {
   }
 }
 
-async function getDocumentsMissingDepartment(db, limit = 20) {
+async function getDocumentsMissingMetadata(db, limit = 20) {
   const safeLimit = Math.min(Math.max(parseInt(limit, 10) || 20, 1), 25);
   const result = await db.query(
-    `SELECT id, link, category
+    `SELECT id, link, category, department, subjects
      FROM documents
      WHERE COALESCE(BTRIM(department), '') = ''
+        OR subjects IS NULL
+        OR cardinality(subjects) = 0
      ORDER BY created_at DESC NULLS LAST, id DESC
      LIMIT $1`,
     [safeLimit]
@@ -123,18 +125,27 @@ async function getDocumentsMissingDepartment(db, limit = 20) {
   return result.rows;
 }
 
-async function updateDocumentDepartment(db, id, department, category) {
+async function updateDocumentMetadata(db, id, department, category, subjects) {
   const result = await db.query(
     `UPDATE documents
-     SET department = $2,
+     SET department = COALESCE(NULLIF(BTRIM(department), ''), NULLIF(BTRIM($2), '')),
          category = CASE
            WHEN COALESCE(BTRIM(category), '') = '' AND NULLIF(BTRIM($3), '') IS NOT NULL THEN $3
            ELSE category
          END,
+         subjects = CASE
+           WHEN cardinality($4::TEXT[]) > 0 THEN $4::TEXT[]
+           ELSE subjects
+         END,
          updated_at = CURRENT_TIMESTAMP
-     WHERE id = $1 AND COALESCE(BTRIM(department), '') = ''
+     WHERE id = $1
+       AND (
+         COALESCE(BTRIM(department), '') = ''
+         OR subjects IS NULL
+         OR cardinality(subjects) = 0
+       )
      RETURNING id`,
-    [id, department, category || null]
+    [id, department || null, category || null, subjects]
   );
   return result.rowCount > 0;
 }
@@ -368,8 +379,8 @@ module.exports = {
   initDatabase,
   insertSampleData,
   getExistingLinks,
-  getDocumentsMissingDepartment,
-  updateDocumentDepartment,
+  getDocumentsMissingMetadata,
+  updateDocumentMetadata,
   documentExists,
   insertDocuments,
   searchDocumentsWithFTS,
