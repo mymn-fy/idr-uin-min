@@ -45,6 +45,7 @@ async function initDatabase(db) {
         description TEXT,
         content TEXT,
         department TEXT,
+        subjects TEXT[],
         type TEXT DEFAULT 'Lainnya',
         author TEXT,
         year TEXT,
@@ -55,6 +56,7 @@ async function initDatabase(db) {
     
     await asyncDb.run(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS category TEXT`, []);
     await asyncDb.run(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS department TEXT`, []);
+    await asyncDb.run(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS subjects TEXT[]`, []);
     await asyncDb.run(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS type TEXT DEFAULT 'Lainnya'`, []);
     await asyncDb.run(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS author TEXT`, []);
     await asyncDb.run(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS year TEXT`, []);

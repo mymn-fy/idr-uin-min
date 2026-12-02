@@ -1455,12 +1455,19 @@ body {
   margin-top: auto;
 }
 
-.modal-action-btn {
+.modal-footer-actions {
   display: flex;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.modal-action-btn {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
   padding: 12px;
   background: var(--type-color, var(--accent));
   color: white;
@@ -1479,6 +1486,34 @@ body {
 
 .modal-action-btn .material-symbols-rounded {
   font-size: 18px;
+}
+
+.btn-graph-capsule {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  padding: 10px 16px;
+  border: 1px solid var(--accent-ring);
+  border-radius: 999px;
+  background: var(--accent-light);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease;
+}
+
+.btn-graph-capsule:hover {
+  background: var(--accent);
+  color: var(--text-inverse);
+  transform: translateY(-1px);
+}
+
+.btn-graph-capsule .material-symbols-rounded {
+  font-size: 19px;
 }
 
 /* ========================================
@@ -1961,6 +1996,19 @@ body.font-aref .result-title .arabic-text {
 
   .search-wrapper {
     width: 100%;
+  }
+
+  .modal-footer-actions {
+    flex-direction: column;
+  }
+
+  .modal-action-btn,
+  .btn-graph-capsule {
+    width: 100%;
+  }
+
+  .btn-graph-capsule {
+    white-space: normal;
   }
 }
 

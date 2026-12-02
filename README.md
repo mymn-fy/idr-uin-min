@@ -35,17 +35,22 @@ Aplikasi ini dibangun dengan antarmuka yang **sepenuhnya responsif (Mobile-Frien
 idr-uin-min/
 ├── public/
 │   ├── css/
+│   │   ├── graph.css
 │   │   └── style.css
 │   ├── js/
+│   │   ├── graph.js
 │   │   └── search.js
+│   ├── graph.html
 │   ├── favicon.ico
 │   └── index.html
 ├── database/ (deprecated)
 ├── .github/workflows/daily-idr-crawl.yml
 ├── server.js
+├── graph-utils.js
 ├── database.js
 ├── scraper.js
 ├── enrich-from-list.js
+├── enrich-subjects.js
 ├── DATABASE.md
 ├── package.json
 ├── vercel.json
@@ -80,6 +85,14 @@ npm run dev
 ```
 
 Server akan berjalan di `http://localhost:3000`
+
+### Pengayaan subjek
+
+Dengan `DATABASE_URL` sudah dikonfigurasi di `.env`, jalankan skrip berikut untuk mengisi kolom subjek dokumen:
+
+```bash
+node enrich-subjects.js
+```
 
 ## Deployment di Vercel
 
@@ -127,6 +140,12 @@ Melakukan pencarian berdasarkan query
   "count": 10
 }
 ```
+
+### GET /api/graph/:id
+
+Mengambil dokumen pusat beserta hingga 12 dokumen terkait (maksimal 20) berdasarkan kemiripan judul, subjek, dan jurusan. Respons berisi `center`, `nodes`, dan `edges`; dokumen yang tidak ditemukan mengembalikan status `404`.
+
+Contoh: `/api/graph/123?limit=12`
 
 ### POST /api/scrape-multiple
 

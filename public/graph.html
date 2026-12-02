@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0d1117">
+  <title>Knowledge Graph — IDR UIN Antasari</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet">
+  <link rel="stylesheet" href="/css/graph.css">
+  <script defer src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+  <script defer src="/js/graph.js"></script>
+</head>
+<body>
+  <div class="graph-app">
+    <header class="graph-topbar">
+      <a class="graph-back-link" href="/" aria-label="Kembali ke pencarian">
+        <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>
+        <span>Pencarian</span>
+      </a>
+
+      <div class="graph-heading">
+        <span class="graph-heading-icon material-symbols-rounded" aria-hidden="true">hub</span>
+        <div>
+          <h1>Knowledge Graph</h1>
+          <p id="graphCenterTitle">Jaringan dokumen terkait</p>
+        </div>
+      </div>
+
+      <div class="graph-toolbar">
+        <label class="connection-control" for="connectionLimit">
+          <span>Koneksi</span>
+          <input id="connectionLimit" type="range" min="5" max="20" value="12">
+          <output id="connectionLimitValue" for="connectionLimit">12</output>
+        </label>
+        <button id="fitGraphBtn" class="graph-icon-button" type="button" title="Reset zoom dan tampilkan semua node">
+          <span class="material-symbols-rounded" aria-hidden="true">center_focus_strong</span>
+          <span class="toolbar-button-label">Fit</span>
+        </button>
+        <button id="themeToggle" class="graph-icon-button" type="button" aria-label="Ganti tema">
+          <span id="themeIcon" class="material-symbols-rounded" aria-hidden="true">light_mode</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="graph-layout">
+      <section class="graph-stage" aria-label="Visualisasi jaringan dokumen">
+        <div id="network" class="network-canvas"></div>
+        <div id="graphLoading" class="graph-state graph-loading" role="status">
+          <span class="loading-orbit" aria-hidden="true"></span>
+          <strong>Memetakan hubungan dokumen</strong>
+          <span>Mencari topik dan subjek yang beririsan...</span>
+        </div>
+        <div id="graphError" class="graph-state graph-error" role="alert" hidden>
+          <span class="material-symbols-rounded" aria-hidden="true">hub</span>
+          <strong id="graphErrorTitle">Graph tidak dapat dimuat</strong>
+          <span id="graphErrorMessage">Periksa ID dokumen lalu coba lagi.</span>
+          <button id="retryGraphBtn" class="graph-secondary-button" type="button">Coba lagi</button>
+        </div>
+
+        <div class="stage-topline">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="graphStatus">Menyiapkan jaringan</span>
+        </div>
+
+        <div class="graph-stage-footer">
+          <p class="graph-hint">
+            <span class="material-symbols-rounded" aria-hidden="true">mouse</span>
+            Klik node untuk detail · klik dua kali untuk memperluas
+          </p>
+        </div>
+      </section>
+
+      <aside class="inspector-panel" aria-label="Inspektor dokumen">
+        <div class="inspector-heading">
+          <div>
+            <span class="eyebrow">INSPEKTOR</span>
+            <h2>Detail dokumen</h2>
+          </div>
+          <span id="inspectorSimilarity" class="similarity-badge" hidden></span>
+        </div>
+
+        <div class="graph-legend inspector-legend">
+          <span class="legend-heading">Jurusan / Fakultas</span>
+          <div id="graphLegend" class="legend-items">
+            <span class="legend-center"><i></i>Pusat</span>
+          </div>
+        </div>
+
+        <div id="inspectorEmpty" class="inspector-empty">
+          <span class="material-symbols-rounded" aria-hidden="true">ads_click</span>
+          <strong>Pilih sebuah node</strong>
+          <p>Klik node pada graph untuk melihat detail dan hubungan topiknya.</p>
+        </div>
+
+        <div id="inspectorDetails" class="inspector-details" hidden>
+          <div class="inspector-title-block">
+            <span id="inspectorType" class="document-type-badge"></span>
+            <h3 id="inspectorTitle"></h3>
+          </div>
+
+          <dl class="document-facts">
+            <div><dt>Penulis</dt><dd id="inspectorAuthor"></dd></div>
+            <div><dt>Tahun</dt><dd id="inspectorYear"></dd></div>
+            <div><dt>Fakultas</dt><dd id="inspectorCategory"></dd></div>
+            <div><dt>Jurusan</dt><dd id="inspectorDepartment"></dd></div>
+          </dl>
+
+          <section class="inspector-section">
+            <h4><span class="material-symbols-rounded" aria-hidden="true">sell</span>Subjek klasifikasi</h4>
+            <div id="inspectorSubjects" class="inspector-chip-list"></div>
+          </section>
+
+          <section class="inspector-section">
+            <h4><span class="material-symbols-rounded" aria-hidden="true">link</span>Topik penghubung</h4>
+            <div id="inspectorKeywords" class="inspector-chip-list"></div>
+          </section>
+
+          <div class="inspector-actions">
+            <button id="makeCenterBtn" class="primary-action" type="button">
+              <span class="material-symbols-rounded" aria-hidden="true">center_focus_strong</span>
+              Jadikan Pusat Graph
+            </button>
+            <a id="openIdrBtn" class="secondary-action" href="#" target="_blank" rel="noopener noreferrer">
+              <span class="material-symbols-rounded" aria-hidden="true">open_in_new</span>
+              Buka di IDR UIN Antasari
+            </a>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+</body>
+</html>

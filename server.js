@@ -6,10 +6,17 @@ const express = require('express');
 const path = require('path');
 const { scrapePage, scrapeMultiple, crawlWebsite } = require('./scraper');
 const { enrichMissingDepartments } = require('./department-enrichment');
+const {
+  calculateSimilarity,
+  extractKeywords,
+  normalizeStringArray,
+  toGraphNode
+} = require('./graph-utils');
 const db_module = require('./database');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const MAX_GRAPH_CANDIDATES = 200;
 
 // Middleware
 app.use(express.static(path.join(__dirname, 'public')));
@@ -91,6 +98,110 @@ app.get('/search', async (req, res) => {
   } catch (error) {
     console.error('Search error:', error);
     res.status(500).json({ error: 'Error searching database' });
+  }
+});
+
+app.get('/api/graph/:id', async (req, res) => {
+  try {
+    if (!/^[1-9]\d*$/.test(req.params.id) || !Number.isSafeInteger(Number(req.params.id))) {
+      return res.status(400).json({ error: 'ID dokumen tidak valid' });
+    }
+
+    let limit = 12;
+    if (req.query.limit !== undefined) {
+      if (typeof req.query.limit !== 'string' || !/^\d+$/.test(req.query.limit)) {
+        return res.status(400).json({ error: 'Parameter limit harus berupa bilangan bulat positif' });
+      }
+
+      const requestedLimit = Number(req.query.limit);
+      if (!Number.isSafeInteger(requestedLimit) || requestedLimit < 1) {
+        return res.status(400).json({ error: 'Parameter limit harus berupa bilangan bulat positif' });
+      }
+      limit = Math.min(requestedLimit, 20);
+    }
+
+    const centerResult = await db.query(
+      `SELECT id, title, author, year, category, department, type, link,
+              COALESCE(subjects, '{}'::TEXT[]) AS subjects
+       FROM documents
+       WHERE id = $1`,
+      [Number(req.params.id)]
+    );
+    const centerDoc = centerResult.rows[0];
+
+    if (!centerDoc) {
+      return res.status(404).json({ error: 'Dokumen tidak ditemukan' });
+    }
+
+    if (typeof centerDoc.title === 'string') {
+      centerDoc.title = centerDoc.title.replace(/\s+/g, ' ').trim();
+    }
+    centerDoc.subjects = normalizeStringArray(centerDoc.subjects);
+    const centerKeywords = extractKeywords(centerDoc.title);
+    const candidateConditions = [];
+    const candidateParams = [centerDoc.id];
+
+    if (centerDoc.subjects.length > 0) {
+      candidateParams.push(centerDoc.subjects);
+      candidateConditions.push(
+        `COALESCE(subjects, '{}'::TEXT[]) && $${candidateParams.length}::TEXT[]`
+      );
+    }
+
+    if (centerKeywords.length > 0) {
+      candidateParams.push(centerKeywords.map((keyword) => `%${keyword}%`));
+      candidateConditions.push(`title ILIKE ANY($${candidateParams.length}::TEXT[])`);
+    }
+
+    let candidateRows = [];
+    if (candidateConditions.length > 0) {
+      candidateParams.push(MAX_GRAPH_CANDIDATES);
+      const candidatesResult = await db.query(
+        `SELECT id, title, author, year, category, department, type, link,
+                COALESCE(subjects, '{}'::TEXT[]) AS subjects
+         FROM documents
+         WHERE id <> $1 AND (${candidateConditions.join(' OR ')})
+         ORDER BY created_at DESC NULLS LAST, id DESC
+         LIMIT $${candidateParams.length}`,
+        candidateParams
+      );
+      candidateRows = candidatesResult.rows;
+    }
+
+    const relatedDocuments = candidateRows
+      .map((document) => ({
+        document,
+        ...calculateSimilarity(centerDoc, document)
+      }))
+      .filter((item) =>
+        (item.sharedKeywords.length > 0 || item.sharedSubjects.length > 0) &&
+        item.similarityScore >= 15
+      )
+      .sort((a, b) => b.totalScore - a.totalScore || Number(b.document.id) - Number(a.document.id))
+      .slice(0, limit);
+
+    const nodes = [
+      toGraphNode(centerDoc, true, 100),
+      ...relatedDocuments.map(({ document, similarityScore }) =>
+        toGraphNode(document, false, similarityScore)
+      )
+    ];
+    const edges = relatedDocuments.map(({ document, similarityScore, sharedKeywords, sharedSubjects }) => ({
+      from: String(centerDoc.id),
+      to: String(document.id),
+      weight: similarityScore,
+      sharedKeywords,
+      sharedSubjects
+    }));
+
+    res.json({
+      center: centerDoc,
+      nodes,
+      edges
+    });
+  } catch (error) {
+    console.error('Graph endpoint error:', error);
+    res.status(500).json({ error: 'Terjadi kesalahan saat membuat graph dokumen' });
   }
 });
 

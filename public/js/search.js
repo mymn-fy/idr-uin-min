@@ -107,9 +107,15 @@ documentModal.innerHTML = `
     </div>
     <div class="document-modal-body"></div>
     <div class="modal-sticky-footer">
-      <a href="#" target="_blank" rel="noopener noreferrer" class="modal-action-btn">
-        <span class="material-symbols-rounded">open_in_new</span> Buka Dokumen Asli
-      </a>
+      <div class="modal-footer-actions">
+        <a href="#" target="_blank" rel="noopener noreferrer" class="modal-action-btn">
+          <span class="material-symbols-rounded">open_in_new</span> Buka Dokumen Asli
+        </a>
+        <a id="modalGraphBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn-graph-capsule">
+          <span class="material-symbols-rounded">hub</span>
+          Lihat Skripsi yang Berhubungan
+        </a>
+      </div>
     </div>
   </div>
 `;
@@ -120,6 +126,7 @@ const modalCloseBtn = documentModal.querySelector('.document-modal-close');
 const modalBody = documentModal.querySelector('.document-modal-body');
 const modalBadgeContainer = documentModal.querySelector('.modal-badge-container');
 const modalActionBtn = documentModal.querySelector('.modal-action-btn');
+const modalGraphBtn = documentModal.querySelector('#modalGraphBtn');
 const modalContainer = documentModal.querySelector('.document-modal-container');
 
 function closeDocumentModal() {
@@ -138,6 +145,7 @@ function showDocumentModal(result) {
   modalContainer.style.setProperty('--type-color', typeColor);
   modalBadgeContainer.innerHTML = result.type ? `<span class="result-badge ${badgeClass}">${escapeHtml(result.type)}</span>` : '';
   modalActionBtn.href = escapeHtml(result.link);
+  modalGraphBtn.href = `/graph.html?id=${encodeURIComponent(result.id)}`;
   
   const cleanTitle = fixTypos(result.title);
 
