@@ -54,12 +54,18 @@ app.get('/search', async (req, res) => {
     const type = req.query.type || 'all';
     const requestedCategory = req.query.category;
     const category = typeof requestedCategory === 'string' ? requestedCategory.trim() : 'all';
+    const requestedDepartment = req.query.department;
+    const department = typeof requestedDepartment === 'string' ? requestedDepartment.trim() : 'all';
     const page = parseInt(req.query.page) || 1;
     const limit = Math.min(parseInt(req.query.limit) || 10, 50);
     const sort = req.query.sort || 'newest';
     
     if (requestedCategory !== undefined && typeof requestedCategory !== 'string') {
       return res.status(400).json({ error: 'Parameter category harus berupa teks' });
+    }
+
+    if (requestedDepartment !== undefined && typeof requestedDepartment !== 'string') {
+      return res.status(400).json({ error: 'Parameter department harus berupa teks' });
     }
 
     if (sort !== 'newest') {
@@ -70,7 +76,9 @@ app.get('/search', async (req, res) => {
       return res.status(400).json({ error: 'Parameter page dan limit harus bernilai positif' });
     }
     
-    const searchData = await db_module.searchDocumentsWithFTS(db, query, type, page, limit, category);
+    const searchData = await db_module.searchDocumentsWithFTS(
+      db, query, type, page, limit, category, department
+    );
     
     res.json({
       results: searchData.results,

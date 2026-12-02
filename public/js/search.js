@@ -28,6 +28,58 @@ const filterBtn = document.getElementById('filterBtn');
 const filterDropdown = document.getElementById('filterDropdown');
 const filterDropdownOverlay = document.getElementById('filterDropdownOverlay');
 
+const DEPARTMENTS_BY_FACULTY = {
+  'Tarbiyah dan Keguruan': [
+    'Bimbingan dan Konseling Pendidikan Islam',
+    'Ilmu Perpustakaan dan Informasi Islam',
+    'Manajemen Pendidikan Islam',
+    'Pendidikan Agama Islam',
+    'Pendidikan Bahasa Arab',
+    'Pendidikan Guru Madrasah Ibtidaiyah',
+    'Pendidikan Islam Anak Usia Dini',
+    'Pendidikan Matematika',
+    'Tadris Bahasa Inggris',
+    'Tadris Biologi',
+    'Tadris Fisika',
+    'Tadris Kimia'
+  ],
+  Syariah: [
+    'Hukum Ekonomi Syariah (Muamalah)',
+    'Hukum Keluarga Islam (Ahwal Syakhshiyyah)',
+    'Hukum Tatanegara (Siyasah Syariyyah)',
+    'Perbandingan Mazhab'
+  ],
+  'Ushuluddin dan Humaniora': [
+    'Aqidah dan Filsafat Islam',
+    'Ilmu Al-Quran dan Tafsir',
+    'Ilmu Hadist',
+    'Psikologi Islam',
+    'Studi Agama-Agama'
+  ],
+  'Dakwah dan Ilmu Komunikasi': [
+    'Bimbingan dan Penyuluhan Islam',
+    'Komunikasi dan Penyiaran Islam',
+    'Manajemen Dakwah'
+  ],
+  'Ekonomi dan Bisnis Islam': [
+    'Asuransi Syariah',
+    'Ekonomi Syariah',
+    'Manajemen Bisnis Syariah',
+    'Perbankan Syariah'
+  ],
+  Pascasarjana: [
+    'S2 Hukum Ekonomi Syariah (Muamalah)',
+    'S2 Hukum Keluarga (Akhwal Syakhshiyyah)',
+    'S2 Ilmu Tasawuf',
+    'S2 Manajemen Pendidikan Islam',
+    'S2 Pendidikan Agama Islam',
+    'S2 Pendidikan Bahasa Arab',
+    'S3 Ilmu Syariah',
+    'S3 Pendidikan Agama Islam'
+  ],
+  'Sains dan Teknologi': []
+};
+
 // Stats elements
 const statTotal = document.getElementById('statTotal');
 const statLatest = document.getElementById('statLatest');
@@ -126,6 +178,14 @@ function showDocumentModal(result) {
       </div>
     `);
   }
+  if (result.department) {
+    metaItems.push(`
+      <div class="modal-chip badge-department">
+        <span class="material-symbols-rounded">school</span>
+        <span>${escapeHtml(result.department)}</span>
+      </div>
+    `);
+  }
   const metaHtml = metaItems.length ? `<div class="modal-meta-chips">${metaItems.join('')}</div>` : '';
 
   let arabicHtml = '';
@@ -174,6 +234,7 @@ const state = {
   sortBy: 'newest',
   viewMode: 'pagination',
   selectedCategory: 'all',
+  selectedDepartment: 'all',
   selectedType: 'all'
 };
 
@@ -397,8 +458,12 @@ navItems.forEach(item => {
 
 const sortFilterTrigger = document.getElementById('sortFilterTrigger');
 const sortFilterDropdown = document.getElementById('sortFilterDropdown');
-const sortFilterOptions = document.querySelectorAll('.custom-select-option');
+const sortFilterOptions = sortFilterDropdown.querySelectorAll('.custom-select-option');
 const sortFilterValue = sortFilterTrigger.querySelector('.custom-select-value');
+const deptFilterWrapper = document.getElementById('deptFilterWrapper');
+const deptFilterTrigger = document.getElementById('deptFilterTrigger');
+const deptFilterDropdown = document.getElementById('deptFilterDropdown');
+const deptFilterValue = document.getElementById('deptFilterValue');
 const viewModeButtons = document.querySelectorAll('.view-mode-btn');
 
 function updateViewModeButtons() {
@@ -451,7 +516,76 @@ function closeSortDropdown() {
   sortFilterTrigger.classList.remove('open');
 }
 
+function toggleDepartmentDropdown(e) {
+  e.stopPropagation();
+  const isOpen = deptFilterDropdown.classList.contains('open');
+
+  document.querySelectorAll('.custom-select-dropdown.open').forEach(dropdown => {
+    if (dropdown !== deptFilterDropdown) dropdown.classList.remove('open');
+  });
+  document.querySelectorAll('.custom-select-trigger.open').forEach(trigger => {
+    if (trigger !== deptFilterTrigger) trigger.classList.remove('open');
+  });
+
+  deptFilterDropdown.classList.toggle('open', !isOpen);
+  deptFilterTrigger.classList.toggle('open', !isOpen);
+}
+
+function closeDepartmentDropdown() {
+  deptFilterDropdown.classList.remove('open');
+  deptFilterTrigger.classList.remove('open');
+}
+
+function renderDepartmentOptions() {
+  const departments = state.selectedCategory === 'all'
+    ? [...new Set(Object.values(DEPARTMENTS_BY_FACULTY).flat())]
+        .sort((a, b) => a.localeCompare(b, 'id'))
+    : DEPARTMENTS_BY_FACULTY[state.selectedCategory] || [];
+
+  if (state.selectedDepartment !== 'all' && !departments.includes(state.selectedDepartment)) {
+    state.selectedDepartment = 'all';
+  }
+
+  deptFilterWrapper.hidden = departments.length === 0;
+  closeDepartmentDropdown();
+  if (departments.length === 0) return;
+
+  const options = ['all', ...departments].map((department) => {
+    const isAll = department === 'all';
+    const label = isAll ? 'Semua Jurusan' : department;
+    const isActive = state.selectedDepartment === department;
+    return `
+      <div class="custom-select-option${isActive ? ' active' : ''}" data-department="${escapeHtml(department)}">
+        <span class="material-symbols-rounded">${isAll ? 'menu_book' : 'school'}</span>
+        <span>${escapeHtml(label)}</span>
+      </div>
+    `;
+  });
+
+  deptFilterDropdown.innerHTML = options.join('');
+  const selectedLabel = state.selectedDepartment === 'all'
+    ? 'Semua Jurusan'
+    : state.selectedDepartment;
+  deptFilterValue.textContent = selectedLabel;
+}
+
 sortFilterTrigger.addEventListener('click', toggleSortDropdown);
+deptFilterTrigger.addEventListener('click', toggleDepartmentDropdown);
+
+deptFilterDropdown.addEventListener('click', (event) => {
+  const option = event.target.closest('.custom-select-option');
+  if (!option || !deptFilterDropdown.contains(option)) return;
+
+  state.selectedDepartment = option.dataset.department;
+  state.page = 1;
+  deptFilterValue.textContent = option.querySelector('span:last-child').textContent;
+  deptFilterDropdown.querySelectorAll('.custom-select-option').forEach(item => {
+    item.classList.toggle('active', item === option);
+  });
+
+  closeDepartmentDropdown();
+  search();
+});
 
 sortFilterOptions.forEach(option => {
   option.addEventListener('click', () => {
@@ -459,11 +593,14 @@ sortFilterOptions.forEach(option => {
     const label = option.querySelector('span:last-child').textContent;
     
     state.selectedCategory = category;
+    state.selectedDepartment = 'all';
     state.page = 1;
     
     sortFilterValue.textContent = label;
     sortFilterOptions.forEach(o => o.classList.remove('active'));
     option.classList.add('active');
+    deptFilterValue.textContent = 'Semua Jurusan';
+    renderDepartmentOptions();
     
     closeSortDropdown();
     search();
@@ -479,6 +616,9 @@ viewModeButtons.forEach(button => {
 document.addEventListener('click', (e) => {
   if (!sortFilterTrigger.contains(e.target) && !sortFilterDropdown.contains(e.target)) {
     closeSortDropdown();
+  }
+  if (!deptFilterTrigger.contains(e.target) && !deptFilterDropdown.contains(e.target)) {
+    closeDepartmentDropdown();
   }
   if (!filterBtn.contains(e.target) && !filterDropdown.contains(e.target)) {
     closeFilterDropdown();
@@ -563,7 +703,7 @@ async function search(append = false) {
 
   try {
     const response = await fetch(
-      `/search?q=${encodeURIComponent(state.query)}&type=${encodeURIComponent(state.selectedType)}&page=${state.page}&sort=${state.sortBy}&category=${encodeURIComponent(state.selectedCategory)}`
+      `/search?q=${encodeURIComponent(state.query)}&type=${encodeURIComponent(state.selectedType)}&page=${state.page}&sort=${state.sortBy}&category=${encodeURIComponent(state.selectedCategory)}&department=${encodeURIComponent(state.selectedDepartment)}`
     );
 
     if (!response.ok) {
@@ -655,8 +795,14 @@ function renderResults(appendedResults = null) {
     resultsDiv.innerHTML = '';
     noResultsDiv.style.display = 'flex';
     resultInfoDiv.style.color = 'var(--text-secondary)';
-    resultInfoDiv.innerHTML = state.selectedCategory !== 'all'
-      ? `Menampilkan <strong>0</strong> dokumen pada <strong>${escapeHtml(state.selectedCategory)}</strong>`
+    const categoryInfo = state.selectedCategory !== 'all'
+      ? ` pada <strong>${escapeHtml(state.selectedCategory)}</strong>`
+      : '';
+    const departmentInfo = state.selectedDepartment !== 'all'
+      ? ` — Jurusan: <strong>${escapeHtml(state.selectedDepartment)}</strong>`
+      : '';
+    resultInfoDiv.innerHTML = categoryInfo || departmentInfo
+      ? `Menampilkan <strong>0</strong> dokumen${categoryInfo}${departmentInfo}`
       : '';
     return;
   }
@@ -667,13 +813,16 @@ function renderResults(appendedResults = null) {
   const categoryInfo = state.selectedCategory !== 'all'
     ? ` pada <strong>${escapeHtml(state.selectedCategory)}</strong>`
     : '';
+  const departmentInfo = state.selectedDepartment !== 'all'
+    ? ` — Jurusan: <strong>${escapeHtml(state.selectedDepartment)}</strong>`
+    : '';
 
   if (state.query) {
-    resultInfoDiv.innerHTML = `Ditemukan <strong>${state.total}</strong> hasil untuk "<strong>${escapeHtml(state.query)}</strong>"${categoryInfo}`;
+    resultInfoDiv.innerHTML = `Ditemukan <strong>${state.total}</strong> hasil untuk "<strong>${escapeHtml(state.query)}</strong>"${categoryInfo}${departmentInfo}`;
   } else if (state.selectedType !== 'all') {
-    resultInfoDiv.innerHTML = `Menampilkan <strong>${state.total}</strong> dokumen <strong>${escapeHtml(state.selectedType)}</strong>${categoryInfo}`;
+    resultInfoDiv.innerHTML = `Menampilkan <strong>${state.total}</strong> dokumen <strong>${escapeHtml(state.selectedType)}</strong>${categoryInfo}${departmentInfo}`;
   } else {
-    resultInfoDiv.innerHTML = `Menampilkan <strong>${state.total}</strong> dokumen${categoryInfo}`;
+    resultInfoDiv.innerHTML = `Menampilkan <strong>${state.total}</strong> dokumen${categoryInfo}${departmentInfo}`;
   }
 
   if (appendedResults !== null) {
@@ -712,8 +861,12 @@ function createResultCard(result) {
   const metaHtml = metaItems.length ? `<div class="result-meta">${metaItems.join('')}</div>` : '';
 
   const cleanCategory = result.category ? result.category.trim() : '';
-  const facultyHtml = cleanCategory
-    ? `<div class="result-faculty"><span class="result-faculty-badge"><span class="material-symbols-rounded">account_balance</span>${escapeHtml(cleanCategory)}</span></div>`
+  const cleanDepartment = result.department ? result.department.trim() : '';
+  const departmentHtml = cleanDepartment
+    ? `<span class="result-faculty-badge badge-department"><span class="material-symbols-rounded">school</span>${escapeHtml(cleanDepartment)}</span>`
+    : '';
+  const affiliationHtml = cleanCategory || cleanDepartment
+    ? `<div class="result-faculty">${cleanCategory ? `<span class="result-faculty-badge"><span class="material-symbols-rounded">account_balance</span>${escapeHtml(cleanCategory)}</span>` : ''}${departmentHtml}</div>`
     : '';
 
   const descDir = getTextDirection(cleanDesc);
@@ -734,7 +887,7 @@ function createResultCard(result) {
     </div>
     <a href="${escapeHtml(result.link)}" target="_blank" rel="noopener noreferrer" class="result-url">${escapeHtml(result.link)}</a>
     ${metaHtml}
-    ${facultyHtml}
+    ${affiliationHtml}
     ${descHtml}
     ${contentHtml}
   `;
@@ -1060,6 +1213,9 @@ document.addEventListener('click', (e) => {
   if (!sortFilterTrigger.contains(e.target) && !sortFilterDropdown.contains(e.target)) {
     closeSortDropdown();
   }
+  if (!deptFilterTrigger.contains(e.target) && !deptFilterDropdown.contains(e.target)) {
+    closeDepartmentDropdown();
+  }
   
   if (!filterBtn.contains(e.target) && !filterDropdown.contains(e.target)) {
     closeFilterDropdown();
@@ -1113,6 +1269,7 @@ window.addEventListener('DOMContentLoaded', () => {
   initSidebarMode();
   initFontMode();
   initFontToggleBtn();
+  renderDepartmentOptions();
   handleMobileDropdown();
   initInfiniteScroll();
   loadStatistics();

@@ -44,6 +44,7 @@ async function initDatabase(db) {
         link TEXT NOT NULL UNIQUE,
         description TEXT,
         content TEXT,
+        department TEXT,
         type TEXT DEFAULT 'Lainnya',
         author TEXT,
         year TEXT,
@@ -53,6 +54,7 @@ async function initDatabase(db) {
     `, []);
     
     await asyncDb.run(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS category TEXT`, []);
+    await asyncDb.run(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS department TEXT`, []);
     await asyncDb.run(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS type TEXT DEFAULT 'Lainnya'`, []);
     await asyncDb.run(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS author TEXT`, []);
     await asyncDb.run(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS year TEXT`, []);
@@ -200,7 +202,9 @@ async function insertDocuments(db, documents) {
   return results;
 }
 
-async function searchDocumentsWithFTS(db, query, typeFilter, page = 1, limit = 10, categoryFilter = 'all') {
+async function searchDocumentsWithFTS(
+  db, query, typeFilter, page = 1, limit = 10, categoryFilter = 'all', departmentFilter = 'all'
+) {
   try {
     const safeLimit = Math.min(Math.max(parseInt(limit) || 10, 1), 50);
     const safePage = Math.max(parseInt(page) || 1, 1);
@@ -237,6 +241,12 @@ async function searchDocumentsWithFTS(db, query, typeFilter, page = 1, limit = 1
       whereClauses.push(`category ILIKE $${params.length}`);
     }
 
+    const cleanDepartment = typeof departmentFilter === 'string' ? departmentFilter.trim() : '';
+    if (cleanDepartment && cleanDepartment.toLowerCase() !== 'all') {
+      params.push(cleanDepartment);
+      whereClauses.push(`department = $${params.length}`);
+    }
+
     const whereSql = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
 
     const countSql = `SELECT COUNT(*) as total FROM documents ${whereSql}`;
@@ -247,7 +257,7 @@ async function searchDocumentsWithFTS(db, query, typeFilter, page = 1, limit = 1
 
     params.push(safeLimit, offset);
     const dataSql = `
-      SELECT id, title, link, description, category, type, author, year, created_at
+      SELECT id, title, link, description, category, department, type, author, year, created_at
       FROM documents 
       ${whereSql} 
       ${orderBy} 

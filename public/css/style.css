@@ -1214,10 +1214,21 @@ body {
   border-color: var(--accent-ring);
 }
 
+.result-faculty-badge.badge-department,
+.modal-chip.badge-department {
+  background: var(--accent-light);
+  color: var(--accent);
+  border-color: var(--accent-ring);
+}
+
 .result-faculty-badge .material-symbols-rounded {
   font-size: 15px;
   color: var(--accent);
   flex-shrink: 0;
+}
+
+.badge-department .material-symbols-rounded {
+  color: var(--accent);
 }
 
 .result-description {
@@ -1781,12 +1792,18 @@ body.font-aref .result-title .arabic-text {
 
   .results-actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     width: 100%;
   }
 
+  .results-actions > .custom-select {
+    flex: 1 1 calc(50% - 4px);
+  }
+
   .view-mode-toggle {
     flex-shrink: 0;
+    margin-left: auto;
   }
 
   .view-mode-btn {
@@ -2106,6 +2123,10 @@ body.font-aref .result-title .arabic-text {
   min-width: 160px;
 }
 
+#deptFilterWrapper[hidden] {
+  display: none;
+}
+
 .custom-select-trigger {
   display: flex;
   align-items: center;
@@ -2187,6 +2208,15 @@ body.font-aref .result-title .arabic-text {
   background: var(--text-muted);
 }
 
+#deptFilterDropdown {
+  max-width: min(420px, calc(100vw - 24px));
+}
+
+#deptFilterDropdown .custom-select-option {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .custom-select-dropdown.open {
   opacity: 1;
   visibility: visible;
@@ -2231,6 +2261,14 @@ body.font-aref .result-title .arabic-text {
 
   .custom-select-trigger {
     min-width: 0;
+  }
+
+  #deptFilterDropdown {
+    left: auto;
+    right: 0;
+    width: min(320px, calc(100vw - 24px));
+    min-width: 0;
+    max-width: calc(100vw - 24px);
   }
 
   .custom-select-value {
