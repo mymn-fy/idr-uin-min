@@ -87,6 +87,10 @@
       : fullTitle;
   }
 
+  function containsArabic(text) {
+    return /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/.test(String(text || ''));
+  }
+
   function connectedEdges(nodeId) {
     return Array.from(edgeRecords.values())
       .filter((edge) => edge.from === nodeId || edge.to === nodeId)
@@ -99,20 +103,22 @@
     const nodeId = String(node.id);
     const isDark = currentTheme === 'dark';
     const isActive = nodeId === selectedNodeId || nodeId === hoveredNodeId;
+    const label = shortNodeLabel(node);
+    const hasArabic = containsArabic(label);
 
     return {
       id: nodeId,
-      label: shortNodeLabel(node),
+      label,
       fullTitle: node.fullTitle || node.label || '',
       shape: 'image',
       image: createBookNodeSvg(isCenter, isDark, isActive),
       size: isCenter ? 24 : 17,
       font: {
-        face: 'Inter, system-ui, sans-serif',
+        face: hasArabic ? "'Amiri', serif" : 'Inter, system-ui, sans-serif',
         color: colors.text,
-        size: isCenter ? 12 : 11,
+        size: hasArabic ? (isCenter ? 15 : 14) : (isCenter ? 12 : 11),
         bold: isCenter,
-        vadjust: 4,
+        vadjust: hasArabic ? 6 : 4,
         strokeWidth: 3,
         strokeColor: colors.background
       },
@@ -322,7 +328,9 @@
     for (const node of nodeRecords.values()) nodesData.update(toVisNode(node));
 
     currentCenterId = String(data.center.id);
-    elements.graphCenterTitle.textContent = data.center.title || 'Jaringan dokumen terkait';
+    const centerTitle = data.center.title || 'Jaringan dokumen terkait';
+    elements.graphCenterTitle.textContent = centerTitle;
+    elements.graphCenterTitle.classList.toggle('is-arabic', containsArabic(centerTitle));
     updateGraphStatus();
     selectedNodeId = currentCenterId;
     showInspector(currentCenterId);
@@ -385,7 +393,9 @@
     refreshNodeStyles();
     elements.inspectorEmpty.hidden = true;
     elements.inspectorDetails.hidden = false;
-    elements.inspectorTitle.textContent = node.fullTitle || node.label || 'Tanpa judul';
+    const inspectorTitle = node.fullTitle || node.label || 'Tanpa judul';
+    elements.inspectorTitle.textContent = inspectorTitle;
+    elements.inspectorTitle.classList.toggle('is-arabic', containsArabic(inspectorTitle));
     elements.inspectorType.textContent = node.type || 'Jenis tidak diketahui';
     elements.inspectorAuthor.textContent = node.author || 'Tidak tersedia';
     elements.inspectorYear.textContent = node.year || 'Tidak tersedia';
