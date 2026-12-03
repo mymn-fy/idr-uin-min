@@ -16,9 +16,73 @@ function isUinUrl(rawUrl) {
   }
 }
 
-// Normalisasi link EPrints agar seragam (menghapus /id/eprint/)
+// Normalisasi link EPrints agar seragam dan selalu diakhiri slash.
 function normalizeEprintsLink(rawUrl) {
-  return rawUrl.replace('/id/eprint/', '/');
+  return rawUrl.replace(/\/id\/eprint\/(\d+)\/?$/, '/$1/');
+}
+
+async function scrapeLatest() {
+  const url = 'https://idr.uin-antasari.ac.id/cgi/latest';
+
+  try {
+    const response = await axios.get(url, {
+      timeout: 30000,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+      }
+    });
+
+    const $ = cheerio.load(response.data);
+    const documentTypes = new Set([
+      'Skripsi',
+      'Tesis',
+      'Disertasi',
+      'Artikel',
+      'Monografi',
+      'Buku',
+      'Laporan Penelitian',
+      'Konferensi'
+    ]);
+    const results = [];
+
+    $('.ep_latest_result').each((_, element) => {
+      const $element = $(element);
+      const $link = $element.find('a').first();
+      const rawLink = $link.attr('href');
+      if (!rawLink) return;
+
+      const link = normalizeEprintsLink(new URL(rawLink, url).href);
+      const title = ($link.find('em').text() || $link.text())
+        .replace(/\s+/g, ' ')
+        .trim()
+        .replace(/^[\u201c\u201d"]+|[\u201c\u201d"]+$/g, '');
+      const fullText = $element.text().replace(/\s+/g, ' ').trim();
+      const yearMatch = fullText.match(/\((\d{4})\)/);
+      const typeMatch = fullText.match(/\[([^\]]+)\]\s*$/);
+      const parsedType = typeMatch ? typeMatch[1].trim() : '';
+
+      if (title.length > 2 && isUinUrl(link)) {
+        results.push({
+          title,
+          link,
+          description: '',
+          category: $element.find('.idr_citation_faculty').text().trim().replace(/^\[|\]$/g, ''),
+          type: documentTypes.has(parsedType) ? parsedType : 'Lainnya',
+          author: $element.find('span.person_name')
+            .map((__, span) => $(span).text().trim())
+            .get()
+            .join('; ') || 'Penulis Tidak Diketahui',
+          year: yearMatch ? yearMatch[1] : ''
+        });
+      }
+    });
+
+    console.log(`✓ Berhasil scrape ${url} - ${results.length} items ditemukan`);
+    return results;
+  } catch (error) {
+    console.error(`✗ Error scraping ${url}:`, error.message);
+    return { error: true, message: error.message, url };
+  }
 }
 
 /**
@@ -218,6 +282,7 @@ async function crawlWebsite(startUrl, maxPages = 20, delayMs = 1000) {
 
 module.exports = {
   scrapePage,
+  scrapeLatest,
   scrapeMultiple,
   delay,
   crawlWebsite,

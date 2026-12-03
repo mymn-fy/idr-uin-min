@@ -4,7 +4,7 @@ dns.setDefaultResultOrder('ipv4first');
 
 const express = require('express');
 const path = require('path');
-const { scrapePage, scrapeMultiple, crawlWebsite } = require('./scraper');
+const { scrapePage, scrapeLatest, scrapeMultiple, crawlWebsite } = require('./scraper');
 const { enrichMissingMetadata } = require('./department-enrichment');
 const {
   calculateSimilarity,
@@ -312,15 +312,28 @@ app.get('/api/cron/crawl', requireSecret, async (req, res) => {
     
     const newItemsOnly = [];
 
+    const latestItems = await scrapeLatest();
+    if (!latestItems.error && Array.isArray(latestItems)) {
+      for (const item of latestItems) {
+        if (!existingLinks.has(item.link)) {
+          existingLinks.add(item.link);
+          newItemsOnly.push(item);
+        }
+      }
+    } else {
+      console.warn('⚠️ Gagal scrape dokumen terbaru:', latestItems.message || 'Unknown error');
+    }
+
     for (const t of targets) {
       const items = await scrapePage(t.url);
       if (!items.error && Array.isArray(items)) {
         // 2. Saring HANYA dokumen yang link-nya BELUM ada di database
-        const freshItems = items
-          .filter((item) => !existingLinks.has(item.link))
-          .map((item) => ({ ...item, type: t.type }));
-
-        newItemsOnly.push(...freshItems);
+        for (const item of items) {
+          if (!existingLinks.has(item.link)) {
+            existingLinks.add(item.link);
+            newItemsOnly.push({ ...item, type: t.type });
+          }
+        }
       } else {
         console.warn(`⚠️ Gagal scrape kategori ${t.type} (${t.url}):`, items.message || 'Unknown error');
       }
